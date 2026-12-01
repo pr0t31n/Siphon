@@ -1305,6 +1305,11 @@ class OutputManager:
         # when applicable (e.g. "API3:2023 – Injection"); store the short form.
         _owasp_api_short = _owasp_name if _owasp_name.startswith("API") else ""
 
+        # Auto-prefix title with phase category when no "Category:" exists
+        _phase_cat = category or self._PHASE_CATEGORY.get(phase, "")
+        if _phase_cat and ":" not in title and "Timed Out" not in title:
+            title = f"{_phase_cat}: {title}"
+
         # Fracture-compatible entry written to findings.json for Crucible
         fr_entry = {
             "title":           title,
@@ -1336,7 +1341,7 @@ class OutputManager:
             "is_rogue_endpoint": _is_rogue,
             "owasp_api":         _owasp_api_short,
             "confidence":        confidence,
-            "category":          category or (self._PHASE_CATEGORY.get(phase, "") if ":" not in title else ""),
+            "category":          _phase_cat,
         }
 
         # Native Siphon entry kept in self.findings for supplementary reports
@@ -5593,22 +5598,40 @@ def _run_ffuf_params(endpoint_url: str, phase: str, scan: dict,
 
         if out_file.exists():
             data = json.loads(out_file.read_text(encoding="utf-8"))
-            for r in data.get("results", []):
-                param = (r.get("input") or {}).get("FUZZ", "?")
-                status = r.get("status", 0)
-                fuzz_url = r.get("url", endpoint_url)
-                output.add_finding(
-                    phase=phase,
-                    title="Input Validation: Undocumented API Parameter Accepted",
-                    severity="LOW",
-                    url=fuzz_url,
-                    detail=(f"Parameter '{param}' accepted at {endpoint_url} — "
-                            f"HTTP {status}"),
-                    evidence=f"GET {endpoint_url}?{param}=siphon_test → {status}",
-                    output_file=str(out_file),
-                    extra={"owasp": "API3"},
-                    source="ffuf",
+            results = data.get("results", [])
+            if results:
+                _baseline_len = None
+                try:
+                    _bl_resp = sess.get(endpoint_url, timeout=timeout, verify=False)
+                    _baseline_len = len(_bl_resp.text)
+                except Exception:
+                    pass
+                _all_same = (
+                    _baseline_len is not None
+                    and all(abs(r.get("length", 0) - _baseline_len) < 50 for r in results)
                 )
+                if _all_same and len(results) > 5:
+                    con.log(f"[ffuf] Skipping {len(results)} param findings on {endpoint_url} — all responses match baseline (catch-all endpoint)")
+                else:
+                    for r in results:
+                        param = (r.get("input") or {}).get("FUZZ", "?")
+                        status = r.get("status", 0)
+                        fuzz_url = r.get("url", endpoint_url)
+                        _r_len = r.get("length", 0)
+                        if _baseline_len is not None and abs(_r_len - _baseline_len) < 50:
+                            continue
+                        output.add_finding(
+                            phase=phase,
+                            title="Input Validation: Undocumented API Parameter Accepted",
+                            severity="LOW",
+                            url=fuzz_url,
+                            detail=(f"Parameter '{param}' accepted at {endpoint_url} — "
+                                    f"HTTP {status}"),
+                            evidence=f"GET {endpoint_url}?{param}=siphon_test → {status}",
+                            output_file=str(out_file),
+                            extra={"owasp": "API3"},
+                            source="ffuf",
+                        )
     except Exception:
         pass
     finally:
@@ -6088,7 +6111,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                 item_type="ai_discovered",
                 recommended_tool="pain",
                 target=target_root,
-                title=f"AI/ML Service ({_sn}) — pAIn Testing Recommended",
+                title=f"API Discovery: AI/ML Service ({_sn}) — pAIn Testing Recommended",
                 description=(
                     f"AI API endpoints detected ({_paths_str}). Automated "
                     "AI security testing with pAIn recommended for prompt "
@@ -6450,6 +6473,7 @@ def phase_recon(settings: dict, sess: requests.Session,
             detail="The X-Powered-By response header discloses the application framework, language, or runtime version, reducing the attacker's effort needed to identify version-specific vulnerabilities.",
             evidence=f"X-Powered-By: {x_powered}",
             remediation='Remove or suppress the X-Powered-By header at the application framework or reverse-proxy level (e.g., app.disable("x-powered-by") in Express; Header unset X-Powered-By in Apache).',
+            output_file=str(_hdr_file),
             extra={"command": _hdr_cmd},
         )
     _aspnet = resp.headers.get("X-AspNet-Version", "") or resp.headers.get("X-AspNetMvc-Version", "")
@@ -6462,6 +6486,7 @@ def phase_recon(settings: dict, sess: requests.Session,
             detail="The X-AspNet-Version response header reveals the exact ASP.NET framework version, aiding an attacker in identifying applicable CVEs or version-specific attack techniques.",
             evidence=f"X-AspNet-Version: {_aspnet}",
             remediation='Disable the header by setting enableVersionHeader="false" in the httpRuntime element of web.config.',
+            output_file=str(_hdr_file),
             extra={"command": _hdr_cmd},
         )
     _via = resp.headers.get("Via", "")
@@ -6885,6 +6910,7 @@ def phase_recon(settings: dict, sess: requests.Session,
             detail=f"Framework fingerprint detected: {', '.join(detected_frameworks)}",
             evidence=f"Server: {server}  X-Powered-By: {x_powered}  Headers: {all_header_vals[:200]}",
             remediation="Remove version-revealing headers and error messages to reduce fingerprint surface.",
+            output_file=str(_hdr_file),
         )
 
     # ── #8: Internal hostname exposure in recon response ────────────────
@@ -7296,15 +7322,16 @@ def phase_fuzzing(settings: dict, sess: requests.Session,
             # #8: Internal hostname exposure check
             _check_internal_hostnames(resp, url, "fuzzing", output, target.get("hostname", ""))
             if resp.status_code not in (405, 404, 400, 501, 403):
-                _is_cors_preflight = (
+                _is_options_expected = (
                     method == "OPTIONS"
                     and resp.status_code in (200, 204)
-                    and any(
-                        k.lower().startswith("access-control-")
-                        for k in resp.headers
-                    )
                 )
-                if not _is_cors_preflight:
+                _is_soap_get = (
+                    method == "GET"
+                    and resp.status_code == 200
+                    and (ep.get("is_soap") or ".svc" in url.lower())
+                )
+                if not _is_options_expected and not _is_soap_get:
                     output.add_finding(
                         phase="fuzzing",
                         title="Input Validation: Undocumented HTTP Method Accepted",
@@ -7316,30 +7343,31 @@ def phase_fuzzing(settings: dict, sess: requests.Session,
                         remediation="Restrict allowed HTTP methods per endpoint.",
                     )
 
-        # Parameter fuzzing: inject common params not in spec
-        documented_param_names = {p["name"] for p in ep.get("params", [])}
-        fuzz_params = [p for p in _load_param_names() if p not in documented_param_names]
-        for param in fuzz_params[:8]:  # limit per endpoint
-            for val in _typed_fuzz_values(param, limit=2):
-                test_url = f"{url}?{param}={val}"
-                resp = _safe_get(sess, test_url, timeout=timeout)
-                if resp and resp.status_code == 200:
-                    # Check if response differs from baseline (param had effect)
-                    base_resp = _safe_get(sess, url, timeout=timeout)
-                    if (base_resp and
-                            abs(len(resp.text) - len(base_resp.text)) > 100):
-                        output.add_finding(
-                            phase="fuzzing",
-                            title="Input Validation: Undocumented Parameter Accepted",
-                            severity="LOW",
-                            url=test_url,
-                            detail=(f"Parameter '{param}={val}' produced "
-                                    f"different response (size diff: "
-                                    f"{abs(len(resp.text) - len(base_resp.text))})."),
-                            evidence=f"GET {test_url} -> {resp.status_code}",
-                            remediation="Document all accepted parameters; reject unknown ones.",
-                        )
-                    break
+        # Parameter fuzzing: inject common params not in spec (skip SOAP/WCF)
+        _skip_param_fuzz = ep.get("is_soap") or ".svc" in url.lower()
+        if not _skip_param_fuzz:
+            documented_param_names = {p["name"] for p in ep.get("params", [])}
+            fuzz_params = [p for p in _load_param_names() if p not in documented_param_names]
+            for param in fuzz_params[:8]:  # limit per endpoint
+                for val in _typed_fuzz_values(param, limit=2):
+                    test_url = f"{url}?{param}={val}"
+                    resp = _safe_get(sess, test_url, timeout=timeout)
+                    if resp and resp.status_code == 200:
+                        base_resp = _safe_get(sess, url, timeout=timeout)
+                        if (base_resp and
+                                abs(len(resp.text) - len(base_resp.text)) > 100):
+                            output.add_finding(
+                                phase="fuzzing",
+                                title="Input Validation: Undocumented Parameter Accepted",
+                                severity="LOW",
+                                url=test_url,
+                                detail=(f"Parameter '{param}={val}' produced "
+                                        f"different response (size diff: "
+                                        f"{abs(len(resp.text) - len(base_resp.text))})."),
+                                evidence=f"GET {test_url} -> {resp.status_code}",
+                                remediation="Document all accepted parameters; reject unknown ones.",
+                            )
+                        break
 
         # Phase E: schema-driven input-validation abuse on documented parameters
         _schema_abuse_checks(ep, root, sess, output, timeout, scan)
@@ -7348,7 +7376,9 @@ def phase_fuzzing(settings: dict, sess: requests.Session,
     tools_cfg = scan.get("tools", {})
     if tools_cfg.get("ffuf", True) and shutil.which("ffuf"):
         _ffuf_targets = [root + ep["path"] for ep in endpoints_to_fuzz
-                         if ep.get("path") and ep["path"] != "/"][:10]
+                         if ep.get("path") and ep["path"] != "/"
+                         and not ep.get("is_soap")
+                         and ".svc" not in (ep.get("path") or "").lower()][:10]
         for ep_url in _ffuf_targets:
             if _shutdown_requested:
                 break
@@ -8117,7 +8147,7 @@ def phase_injection(settings: dict, sess: requests.Session,
                         recommended_tool="Manual Verification",
                         target=url, ip=target["host"], port=target["port"],
                         hostname=target["host"],
-                        title=f"Manual Exploit Verification — SQL Injection (Error-Based)",
+                        title=f"Injection: Manual Exploit Verification — SQL Injection (Error-Based)",
                         description="SQL injection confirmed via error-based detection. Manual exploitation recommended to determine full impact (data exfiltration, privilege escalation, RCE via stacked queries).",
                         source_finding="SQL Injection (Error-Based)",
                         priority="CRITICAL", scope="api",
@@ -8904,7 +8934,7 @@ def phase_auth_bypass(settings: dict, sess: requests.Session,
                 _conf = "Firm" if (_confirmed or _has_pii or _has_user) else "Tentative"
                 output.add_finding(
                     phase="auth_bypass",
-                    title=f"Missing Authentication Enforcement ({_label})",
+                    title=f"Authentication: Missing Authentication Enforcement ({_label})",
                     severity=_sev,
                     url=url,
                     detail=(f"Endpoint {ep['method']} {ep['path']} returned 200 without "
@@ -11722,7 +11752,7 @@ def phase_verb_tampering(settings: dict, sess: requests.Session,
                         sev = "HIGH" if r.status_code in (200, 201, 204) else "MEDIUM"
                         output.add_finding(
                             phase="verb_tampering",
-                            title=f"HTTP Method Override Accepted — {override_method} via {override_hdr}",
+                            title=f"Input Validation: HTTP Method Override Accepted — {override_method} via {override_hdr}",
                             severity=sev,
                             url=ep_url,
                             detail=(
@@ -12597,6 +12627,7 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
     }
     _TS_SKIP_IDS = frozenset({
         "overall_grade", "cert_revocation", "security_headers", "TLS1_2",
+        "engine_problem", "scanProblem",
     })
     _RE_TS_SUBJECT = re.compile(r"subject\s*[:/]\s*(.+)", re.I)
     _RE_TS_ISSUER  = re.compile(r"issuer\s*[:/]\s*(.+)", re.I)
@@ -12733,7 +12764,7 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                 if _ts_cert_san:     _cert_lines.append(f"SANs ({len(_ts_cert_san)}): " + ", ".join(_ts_cert_san[:30]))
                 if _ts_grade:        _cert_lines.append(f"TLS Grade: {_ts_grade}")
                 output.add_finding(
-                    phase="tls", title="SSL/TLS Certificate Information",
+                    phase="tls", title="SSL/TLS Certificate: Information",
                     severity="INFO", url=base_url,
                     detail=f"TLS certificate details for {host}:{port}.",
                     evidence="\n".join(_cert_lines),
@@ -12788,14 +12819,14 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                                 _tsf_title = "SSL/TLS Forward Secrecy: Not Supported"
                                 _tsf_risk  = "MEDIUM"
                             elif "self-signed" in _tsf_finding_lo or "self signed" in _tsf_finding_lo:
-                                _tsf_title = "Self-Signed Certificate"
+                                _tsf_title = "SSL/TLS Certificate: Self-Signed"
                                 _tsf_risk  = "HIGH"
                             elif "chain incomplete" in _tsf_finding_lo:
                                 _tsf_title = "SSL/TLS Certificate: Chain Incomplete"
                                 _tsf_risk  = "LOW"
                             elif _tsf_id == "TLS1_3":
                                 if "not offered" in _tsf_finding_lo:
-                                    _tsf_title = "TLS 1.3 Not Supported"
+                                    _tsf_title = "SSL/TLS Configuration: TLS 1.3 Not Supported"
                                     _tsf_risk  = "LOW"
                                 else:
                                     continue
@@ -12812,13 +12843,10 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                                 _tsf_title = "SSL/TLS Certificate: Long Duration"
                                 _tsf_risk  = "MEDIUM"
                             elif _tsf_id.lower().startswith("hsts"):
-                                if "offered" in _tsf_finding_lo and "not offered" not in _tsf_finding_lo:
-                                    continue
-                                _tsf_title = "Missing Security Header: Strict-Transport-Security"
-                                _tsf_risk  = "MEDIUM"
+                                continue  # covered by recon phase header checks
                             elif _tsf_id in ("cert_notAfter", "cert_expirationStatus", "expiration"):
                                 if any(kw in _tsf_finding_lo for kw in ("expired", "already past", "has expired")):
-                                    _tsf_title = "Expired SSL Certificate"
+                                    _tsf_title = "SSL/TLS Certificate: Expired"
                                     _tsf_risk  = "HIGH"
                                 else:
                                     continue
@@ -13157,7 +13185,7 @@ def phase_access_matrix(
         if _ok(unauth_st) and any_authed and ep["method"].upper() not in _skip_methods:
             output.add_finding(
                 phase="access_matrix",
-                title=f"Unauthenticated Access to {ep['method']} {ep['path']}",
+                title=f"Authentication: Unauthenticated Access to {ep['method']} {ep['path']}",
                 severity="MEDIUM",
                 url=ep["url"],
                 detail=(
