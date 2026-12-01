@@ -241,9 +241,9 @@ VERSION = Path(__file__).resolve().parent.joinpath("VERSION").read_text().strip(
 try:
     if "/opt/pr0t31n/shared" not in sys.path:
         sys.path.insert(0, "/opt/pr0t31n/shared")
-    import pr0t31n_proxy as _pp
+    import pr0t31n_proxy as _pxy
 except ImportError:
-    _pp = None
+    _pxy = None
 
 # Module-level proxy state — set once at scan start
 _PROXY_URL = ""
@@ -258,16 +258,16 @@ def _init_proxy(scan, run_dir=None):
         _PROXY_URL = ""
         _PROXYCHAINS_CONF = None
         return
-    if _pp:
-        _PROXY_URL = _pp.build_proxy_url(
+    if _pxy:
+        _PROXY_URL = _pxy.build_proxy_url(
             proxy_addr,
             scan.get("proxy_type", "http"),
             scan.get("dns_over_proxy", False),
         )
     else:
         _PROXY_URL = proxy_addr
-    if run_dir and _pp:
-        _PROXYCHAINS_CONF = _pp.write_proxychains_conf(
+    if run_dir and _pxy:
+        _PROXYCHAINS_CONF = _pxy.write_proxychains_conf(
             _PROXY_URL, run_dir,
             dns_over_proxy=scan.get("dns_over_proxy", False),
         )
@@ -1816,8 +1816,8 @@ def _make_session(settings: dict) -> requests.Session:
     sess.verify = scan.get("verify_ssl", False)
     proxy = scan.get("proxy", "")
     if proxy:
-        if _pp:
-            _proxy_url = _pp.build_proxy_url(
+        if _pxy:
+            _proxy_url = _pxy.build_proxy_url(
                 proxy, scan.get("proxy_type", "http"),
                 scan.get("dns_over_proxy", False))
         else:
@@ -3281,19 +3281,19 @@ def _run_logged(cmd, *, output_file=None, tool_name="", timeout=None, text=True,
     started = _dt.now(_tz.utc)
     out, err, rc, proc = "", "", -1, None
     # Proxy injection for subprocess tools
-    if _PROXY_URL and _pp:
+    if _PROXY_URL and _pxy:
         from pathlib import Path as _P
         _orig_bin = _P(cmd[0]).name if cmd else ""
-        _pi = _pp._tool_info(_orig_bin)
+        _pi = _pxy._tool_info(_orig_bin)
         if _pi and _pi.get("env"):
             _env = kw.get("env")
             if _env is None:
                 import os as _os
                 _env = _os.environ.copy()
-            _env.update(_pp.proxy_env(_PROXY_URL))
+            _env.update(_pxy.proxy_env(_PROXY_URL))
             kw["env"] = _env
         elif not (_pi and (_pi.get("offline") or _pi.get("special"))):
-            cmd = _pp.proxy_wrap_cmd(
+            cmd = _pxy.proxy_wrap_cmd(
                 cmd, _PROXY_URL, proxychains_conf=_PROXYCHAINS_CONF)
     try:
         proc = _sp.run(cmd, capture_output=True, text=text, timeout=timeout, **kw)
