@@ -3965,7 +3965,9 @@ def _build_request(endpoint: dict, base_url: str, mutate: tuple = None,
 
 
 def _dispatch_spec_parse(content_dict: dict | None,
-                         content_str: str, fmt: str) -> list:
+                         content_str: str, fmt: str,
+                         sess=None, timeout: int = 10,
+                         base_url: str = "") -> list:
     """Dispatch spec content to the correct parser and return endpoint list.
 
     The parsed inventory is enriched (Phase A) with value-aware metadata
@@ -3983,7 +3985,8 @@ def _dispatch_spec_parse(content_dict: dict | None,
     elif fmt == "har" and content_dict:
         result = _parse_har_spec(content_dict)
     elif fmt == "wsdl" and content_str:
-        result = _parse_wsdl_spec(content_str)
+        result = _parse_wsdl_spec(content_str, sess=sess, timeout=timeout,
+                                  base_url=base_url)
     elif fmt == "wadl" and content_str:
         result = _parse_wadl_spec(content_str)
     elif content_dict and "paths" in content_dict:
@@ -4032,7 +4035,9 @@ def _load_spec_file(path_or_url: str, sess: requests.Session,
             pass
 
     fmt = _detect_spec_format(content_dict, content_str)
-    inventory = _dispatch_spec_parse(content_dict, content_str, fmt)
+    inventory = _dispatch_spec_parse(content_dict, content_str, fmt,
+                                     sess=sess, timeout=timeout,
+                                     base_url=path_or_url if path_or_url.startswith("http") else "")
     creds = _extract_spec_credentials(content_dict or {}, fmt) if content_dict else {}
 
     return inventory, creds, fmt
@@ -4367,12 +4372,17 @@ _WSDL_NS = {
 }
 
 
-def _parse_wsdl_spec(content_str: str) -> list:
+def _parse_wsdl_spec(content_str: str, sess=None, timeout: int = 10,
+                     base_url: str = "") -> list:
     """Parse a WSDL document and return a Siphon endpoint inventory.
 
     Each WSDL operation becomes one inventory entry with method=POST,
     the service endpoint as path, SOAPAction in headers, and a SOAP
     envelope template as body_schema.
+
+    When *sess* is provided, follows <wsdl:import> and <xsd:import>
+    elements to resolve type definitions from split-WSDL services
+    (common in WCF/.NET).
     """
     try:
         root = ET.fromstring(content_str)
@@ -4388,19 +4398,74 @@ def _parse_wsdl_spec(content_str: str) -> list:
         if "wsdl" in _root_ns.lower():
             ns["wsdl"] = _root_ns
 
+    # ── 0. Follow <wsdl:import> to fetch split documents ──────────────
+    _imported_roots: list = []
+    if sess:
+        _seen_locations: set = set()
+        _imp_queue: list = [(root, base_url, 0)]
+        while _imp_queue:
+            _ir, _ib, _depth = _imp_queue.pop(0)
+            if _depth > 3:
+                continue
+            for _imp_el in list(_ir):
+                _itag = _imp_el.tag.split("}")[-1] if "}" in _imp_el.tag else _imp_el.tag
+                if _itag == "import" and _imp_el.get("location"):
+                    _iloc = _imp_el.get("location", "")
+                    if not _iloc.startswith("http"):
+                        _iloc = urljoin(_ib + "/", _iloc) if _ib else _iloc
+                    if _iloc in _seen_locations:
+                        continue
+                    _seen_locations.add(_iloc)
+                    try:
+                        _ir2 = sess.get(_iloc, timeout=timeout, verify=False)
+                        if _ir2 and _ir2.status_code == 200 and _ir2.text.strip():
+                            _ir2_root = ET.fromstring(_ir2.text)
+                            _imported_roots.append(_ir2_root)
+                            _imp_queue.append((_ir2_root, _iloc.rsplit("?", 1)[0], _depth + 1))
+                    except Exception:
+                        pass
+
+        # Also follow <xsd:import schemaLocation="..."> within <types>
+        _xsd_queue: list = [(root, base_url)] + [(_ir, base_url) for _ir in _imported_roots]
+        for _xr, _xb in _xsd_queue:
+            for _xe in _xr.iter():
+                _xtag = _xe.tag.split("}")[-1] if "}" in _xe.tag else _xe.tag
+                if _xtag == "import" and _xe.get("schemaLocation"):
+                    _xloc = _xe.get("schemaLocation", "")
+                    if not _xloc.startswith("http"):
+                        _xloc = urljoin(_xb + "/", _xloc) if _xb else _xloc
+                    if _xloc in _seen_locations:
+                        continue
+                    _seen_locations.add(_xloc)
+                    try:
+                        _xr2 = sess.get(_xloc, timeout=timeout, verify=False)
+                        if _xr2 and _xr2.status_code == 200 and _xr2.text.strip():
+                            _xr2_root = ET.fromstring(_xr2.text)
+                            _imported_roots.append(_xr2_root)
+                    except Exception:
+                        pass
+
+    # ── Collect all trees to scan (main + imports) ────────────────────
+    _all_trees = [root] + _imported_roots
+
     # 1. Extract service endpoint URL(s) from <service>/<port>/<soap:address>
     service_url = ""
-    for addr in root.iter():
-        tag_local = addr.tag.split("}")[-1] if "}" in addr.tag else addr.tag
-        if tag_local == "address" and addr.get("location"):
-            service_url = addr.get("location", "")
+    for _tree in _all_trees:
+        for addr in _tree.iter():
+            tag_local = addr.tag.split("}")[-1] if "}" in addr.tag else addr.tag
+            if tag_local == "address" and addr.get("location"):
+                service_url = addr.get("location", "")
+                break
+        if service_url:
             break
     if not service_url:
-        # Try explicit namespace paths
         for _ns_key in ("soap", "soap12"):
-            for addr in root.findall(f".//{{{ns[_ns_key]}}}address"):
-                if addr.get("location"):
-                    service_url = addr.get("location", "")
+            for _tree in _all_trees:
+                for addr in _tree.findall(f".//{{{ns[_ns_key]}}}address"):
+                    if addr.get("location"):
+                        service_url = addr.get("location", "")
+                        break
+                if service_url:
                     break
             if service_url:
                 break
@@ -4409,82 +4474,110 @@ def _parse_wsdl_spec(content_str: str) -> list:
     svc_parsed = urlparse(service_url) if service_url else None
     svc_path = svc_parsed.path if svc_parsed and svc_parsed.path else "/"
 
-    # 2. Extract operations from <portType>/<operation>
+    # 2. Extract operations from <portType>/<operation> across all trees
     operations = {}
-    for elem in root.iter():
-        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
-        if tag_local == "portType":
-            for op_elem in elem:
-                op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
-                if op_local == "operation":
-                    op_name = op_elem.get("name", "")
-                    if op_name:
-                        # Extract input/output message refs
-                        input_msg = ""
-                        output_msg = ""
-                        for child in op_elem:
-                            child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
-                            if child_local == "input":
-                                input_msg = child.get("message", "").split(":")[-1]
-                            elif child_local == "output":
-                                output_msg = child.get("message", "").split(":")[-1]
-                        operations[op_name] = {
-                            "input_msg": input_msg,
-                            "output_msg": output_msg,
-                            "soap_action": "",
-                        }
+    for _tree in _all_trees:
+        for elem in _tree.iter():
+            tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+            if tag_local == "portType":
+                for op_elem in elem:
+                    op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
+                    if op_local == "operation":
+                        op_name = op_elem.get("name", "")
+                        if op_name and op_name not in operations:
+                            input_msg = ""
+                            output_msg = ""
+                            for child in op_elem:
+                                child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+                                if child_local == "input":
+                                    input_msg = child.get("message", "").split(":")[-1]
+                                elif child_local == "output":
+                                    output_msg = child.get("message", "").split(":")[-1]
+                            operations[op_name] = {
+                                "input_msg": input_msg,
+                                "output_msg": output_msg,
+                                "soap_action": "",
+                            }
+
+    # 2b. For split WSDLs where portType is in the import — fall back to
+    # binding operations (which carry operation names even without portType)
+    if not operations:
+        for _tree in _all_trees:
+            for elem in _tree.iter():
+                tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+                if tag_local == "binding":
+                    for op_elem in elem:
+                        op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
+                        if op_local == "operation":
+                            op_name = op_elem.get("name", "")
+                            if op_name and op_name not in operations:
+                                operations[op_name] = {
+                                    "input_msg": "",
+                                    "output_msg": "",
+                                    "soap_action": "",
+                                }
 
     # 3. Extract SOAPAction from <binding>/<operation>/<soap:operation>
-    for elem in root.iter():
-        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
-        if tag_local == "binding":
-            for op_elem in elem:
-                op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
-                if op_local == "operation":
-                    op_name = op_elem.get("name", "")
-                    for child in op_elem:
-                        child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
-                        if child_local == "operation" and child.get("soapAction") is not None:
-                            if op_name in operations:
-                                operations[op_name]["soap_action"] = child.get("soapAction", "")
+    for _tree in _all_trees:
+        for elem in _tree.iter():
+            tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+            if tag_local == "binding":
+                for op_elem in elem:
+                    op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
+                    if op_local == "operation":
+                        op_name = op_elem.get("name", "")
+                        for child in op_elem:
+                            child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+                            if child_local == "operation" and child.get("soapAction") is not None:
+                                if op_name in operations:
+                                    operations[op_name]["soap_action"] = child.get("soapAction", "")
 
-    # 4. Extract message part types from <message> elements
+    # 4. Extract message part types from <message> elements across all trees
     messages = {}
-    for elem in root.iter():
-        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
-        if tag_local == "message":
-            msg_name = elem.get("name", "")
-            parts = {}
-            for part in elem:
-                part_local = part.tag.split("}")[-1] if "}" in part.tag else part.tag
-                if part_local == "part":
-                    p_name = part.get("name", "")
-                    p_type = (part.get("type") or part.get("element") or "").split(":")[-1]
-                    if p_name:
-                        parts[p_name] = p_type
-            if msg_name:
-                messages[msg_name] = parts
+    for _tree in _all_trees:
+        for elem in _tree.iter():
+            tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+            if tag_local == "message":
+                msg_name = elem.get("name", "")
+                parts = {}
+                for part in elem:
+                    part_local = part.tag.split("}")[-1] if "}" in part.tag else part.tag
+                    if part_local == "part":
+                        p_name = part.get("name", "")
+                        p_type = (part.get("type") or part.get("element") or "").split(":")[-1]
+                        if p_name:
+                            parts[p_name] = p_type
+                if msg_name and msg_name not in messages:
+                    messages[msg_name] = parts
 
-    # 5. Extract type definitions from <types>/<schema> for body schema
+    # 5. Extract type definitions from <types>/<schema> across all trees
     type_schemas = {}
-    for elem in root.iter():
-        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
-        if tag_local in ("complexType", "element"):
-            t_name = elem.get("name", "")
-            if not t_name:
-                continue
-            props = {}
-            for sub in elem.iter():
-                sub_local = sub.tag.split("}")[-1] if "}" in sub.tag else sub.tag
-                if sub_local == "element" and sub.get("name") and sub != elem:
-                    xsd_type = (sub.get("type") or "string").split(":")[-1]
-                    props[sub.get("name")] = _wsdl_xsd_to_json_type(xsd_type)
-            if props:
-                type_schemas[t_name] = props
+    for _tree in _all_trees:
+        for elem in _tree.iter():
+            tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+            if tag_local in ("complexType", "element"):
+                t_name = elem.get("name", "")
+                if not t_name or t_name in type_schemas:
+                    continue
+                props = {}
+                for sub in elem.iter():
+                    sub_local = sub.tag.split("}")[-1] if "}" in sub.tag else sub.tag
+                    if sub_local == "element" and sub.get("name") and sub != elem:
+                        xsd_type = (sub.get("type") or "string").split(":")[-1]
+                        props[sub.get("name")] = _wsdl_xsd_to_json_type(xsd_type)
+                if props:
+                    type_schemas[t_name] = props
 
     # 6. Build inventory
     inventory = []
     tns = root.get("targetNamespace", "")
+    # Collect targetNamespace from imported docs too — the operations' tns
+    # may differ from the main document
+    _all_tns = {tns}
+    for _ir in _imported_roots:
+        _ir_tns = _ir.get("targetNamespace", "")
+        if _ir_tns:
+            _all_tns.add(_ir_tns)
 
     for op_name, op_info in operations.items():
         # Build body schema from input message parts → type definitions
@@ -4502,7 +4595,6 @@ def _parse_wsdl_spec(content_str: str) -> list:
                     body_schema["properties"][part_name] = _wsdl_xsd_to_json_type(part_type)
         elif input_msg:
             # Input message name often matches a type name directly
-            # Try the message name or op_name variations
             for candidate in (input_msg, op_name, f"{op_name}Request",
                               f"{op_name}SoapIn"):
                 if candidate in type_schemas:
@@ -4511,9 +4603,17 @@ def _parse_wsdl_spec(content_str: str) -> list:
                         body_schema["properties"][field_name] = field_info
                     break
 
+        # Determine operation tns — use imported namespace when the
+        # SOAPAction carries it, else fall back to main tns
+        _op_tns = tns
         soap_action = op_info["soap_action"]
-        if not soap_action and tns:
-            soap_action = f"{tns.rstrip('/')}/{op_name}"
+        if soap_action:
+            for _ns in _all_tns:
+                if _ns and soap_action.startswith(_ns.rstrip("/")):
+                    _op_tns = _ns
+                    break
+        if not soap_action and _op_tns:
+            soap_action = f"{_op_tns.rstrip('/')}/{op_name}"
 
         inventory.append({
             "method":           "POST",
@@ -4528,7 +4628,7 @@ def _parse_wsdl_spec(content_str: str) -> list:
             "summary":          f"SOAP operation: {op_name}",
             "soap_action":      soap_action,
             "content_type":     "text/xml; charset=UTF-8",
-            "soap_envelope":    _build_soap_envelope(op_name, tns, body_fields),
+            "soap_envelope":    _build_soap_envelope(op_name, _op_tns, body_fields),
             "is_soap":          True,
         })
 
@@ -5663,6 +5763,165 @@ def phase_discovery(settings: dict, sess: requests.Session,
                         extra={"owasp": "API9:2023 Improper Inventory Management",
                                "nist": "CM-7"},
                     )
+                    # INFO findings for detected technologies
+                    _desc_full = _desc_resp.text[:8000]
+                    _soap_ops = [ep.get("operation_id", "") for ep in _desc_eps]
+                    output.add_finding(
+                        phase="discovery",
+                        title="Discovery: SOAP API Detected",
+                        severity="INFO",
+                        url=_desc_url,
+                        detail=(
+                            f"The target exposes a SOAP-based web service via "
+                            f"{_desc_fmt.upper()} descriptor. "
+                            f"{len(_desc_eps)} operations identified: "
+                            f"{', '.join(_soap_ops[:15])}"
+                            f"{'...' if len(_soap_ops) > 15 else ''}. "
+                            "SOAP services typically use XML message envelopes, "
+                            "SOAPAction headers, and may implement WS-Security."
+                        ),
+                        evidence=(
+                            f"Format: {_desc_fmt.upper()}; "
+                            f"Operations: {len(_desc_eps)}; "
+                            f"Service URL: {_desc_eps[0].get('path', '/') if _desc_eps else 'unknown'}"
+                        ),
+                        remediation="N/A — informational.",
+                    )
+                    if "tempuri.org" in _desc_full or ".svc" in _desc_url:
+                        output.add_finding(
+                            phase="discovery",
+                            title="Discovery: WCF / .NET Service Detected",
+                            severity="INFO",
+                            url=_desc_url,
+                            detail=(
+                                "The SOAP service is a Windows Communication Foundation "
+                                "(WCF) endpoint hosted on .NET. Indicators: "
+                                f"{'tempuri.org default namespace; ' if 'tempuri.org' in _desc_full else ''}"
+                                f"{'*.svc endpoint URL; ' if '.svc' in _desc_url else ''}"
+                                "WCF services may expose metadata exchange (MEX) "
+                                "endpoints and configuration details."
+                            ),
+                            evidence=(
+                                f"Service URL: {_desc_url}; "
+                                f"tempuri.org: {'yes' if 'tempuri.org' in _desc_full else 'no'}; "
+                                f".svc: {'yes' if '.svc' in _desc_url else 'no'}"
+                            ),
+                            remediation="N/A — informational.",
+                        )
+                    if "wss-wssecurity" in _desc_full.lower() or "securitypolicy" in _desc_full.lower():
+                        _sp_details = []
+                        if "HttpsToken" in _desc_full:
+                            _sp_details.append("HTTPS transport security")
+                        if "RequireClientCertificate" in _desc_full:
+                            _cc = "required" if 'RequireClientCertificate="true"' in _desc_full else "not required"
+                            _sp_details.append(f"Client certificate: {_cc}")
+                        if "Basic256" in _desc_full:
+                            _sp_details.append("Algorithm suite: Basic256")
+                        if "Basic128" in _desc_full:
+                            _sp_details.append("Algorithm suite: Basic128")
+                        if "UsernameToken" in _desc_full:
+                            _sp_details.append("WS-Security UsernameToken authentication")
+                        output.add_finding(
+                            phase="discovery",
+                            title="Discovery: WS-Security Policy Detected",
+                            severity="INFO",
+                            url=_desc_url,
+                            detail=(
+                                "The WSDL includes WS-SecurityPolicy assertions "
+                                "describing the service's security requirements. "
+                                f"Detected: {'; '.join(_sp_details) if _sp_details else 'policy present'}."
+                            ),
+                            evidence=f"Policy details: {'; '.join(_sp_details)}",
+                            remediation="N/A — informational.",
+                        )
+                    if "BasicHttpBinding" in _desc_full or "BasicHttpsBinding" in _desc_full:
+                        _binding_name = "BasicHttpsBinding" if "BasicHttpsBinding" in _desc_full else "BasicHttpBinding"
+                        output.add_finding(
+                            phase="discovery",
+                            title=f"Discovery: WCF {_binding_name} Detected",
+                            severity="INFO",
+                            url=_desc_url,
+                            detail=(
+                                f"The WCF service uses {_binding_name}, which "
+                                f"{'requires HTTPS transport security' if 'Https' in _binding_name else 'uses plain HTTP (no transport security)'}. "
+                                "This binding uses SOAP 1.1 over HTTP with "
+                                "document/literal encoding."
+                            ),
+                            evidence=f"Binding: {_binding_name}",
+                            remediation=(
+                                "Ensure BasicHttpsBinding is used (not BasicHttpBinding) "
+                                "to enforce transport-level encryption."
+                                if "Https" not in _binding_name else
+                                "N/A — HTTPS binding is in use."
+                            ),
+                        )
+                    # Emit XSD type info if import-following resolved schemas
+                    _xsd_field_count = sum(len(ep.get("body_fields", [])) for ep in _desc_eps)
+                    if _xsd_field_count > 0:
+                        output.add_finding(
+                            phase="discovery",
+                            title="Discovery: XSD Type Definitions Resolved",
+                            severity="INFO",
+                            url=_desc_url,
+                            detail=(
+                                f"WSDL import-following resolved XSD schemas "
+                                f"with {_xsd_field_count} total input fields "
+                                f"across {len(_desc_eps)} operations. "
+                                "Full SOAP envelope templates with parameter "
+                                "names and types are available for testing."
+                            ),
+                            evidence=(
+                                f"Total fields: {_xsd_field_count}; "
+                                f"Operations with schemas: "
+                                f"{sum(1 for ep in _desc_eps if ep.get('body_fields'))}"
+                            ),
+                            remediation="N/A — informational.",
+                        )
+
+                    # Emit technology intel for Crucible Intelligence tab
+                    if _ie:
+                        try:
+                            _tech_items = [{
+                                "name": f"SOAP/WSDL ({_desc_fmt.upper()})",
+                                "source": f"Service descriptor at {_desc_url}",
+                                "url": _desc_url,
+                            }]
+                            # Detect WCF/.NET from WSDL content
+                            if "tempuri.org" in _desc_text or ".svc" in _desc_url:
+                                _tech_items.append({
+                                    "name": "WCF (.NET)",
+                                    "source": "WSDL service endpoint pattern",
+                                    "url": _desc_url,
+                                })
+                            if "BasicHttpBinding" in _desc_text or "BasicHttpsBinding" in _desc_text:
+                                _tech_items.append({
+                                    "name": "WCF BasicHttp(s)Binding",
+                                    "source": "WSDL binding configuration",
+                                    "url": _desc_url,
+                                })
+                            if "wss-wssecurity" in _desc_text.lower() or "securitypolicy" in _desc_text.lower():
+                                _tech_items.append({
+                                    "name": "WS-Security Policy",
+                                    "source": "WSDL policy section",
+                                    "url": _desc_url,
+                                })
+                            # Extract SOAP operations as endpoints intel
+                            _soap_ep_rows = []
+                            for _sep in _desc_eps:
+                                _soap_ep_rows.append({
+                                    "url":           _sep.get("path", "/"),
+                                    "method":        "POST",
+                                    "content_type":  "text/xml",
+                                    "auth_required": _sep.get("auth_required", False),
+                                    "parameters":    _sep.get("body_fields", []),
+                                    "source":        f"WSDL:{_sep.get('operation_id', '')}",
+                                    "soap_action":   _sep.get("soap_action", ""),
+                                })
+                            _ie.emit_intel("software", _tech_items, bulk=True)
+                            if _soap_ep_rows:
+                                _ie.emit_intel("api_endpoint", _soap_ep_rows, bulk=True)
+                        except Exception:
+                            pass
                     break
 
     # ------------------------------------------------------------------ #
@@ -11531,7 +11790,8 @@ def phase_soap(settings: dict, sess: requests.Session,
                 )
                 con.log(f"[soap] WSDL found at {wurl}: {len(operations)} operations", "SUCCESS")
                 # Also parse and add to inventory if we didn't have it from Phase 0
-                _late_eps = _parse_wsdl_spec(wsdl_body)
+                _late_eps = _parse_wsdl_spec(wsdl_body, sess=sess, timeout=timeout,
+                                              base_url=wurl)
                 if _late_eps:
                     _soap_inv = _late_eps
                     _has_wsdl_inventory = True
