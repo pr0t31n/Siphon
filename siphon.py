@@ -5154,7 +5154,7 @@ def _emit_discovery_finding(output: OutputManager, source: str,
     consumer receives the same __CRUCIBLE_FINDING__ envelope."""
     output.add_finding(
         phase="discovery",
-        title=f"API Endpoint Discovered ({source})",
+        title=f"API Discovery: Endpoint Discovered ({source})",
         severity="INFO",
         url=url,
         detail=detail,
@@ -5599,7 +5599,7 @@ def _run_ffuf_params(endpoint_url: str, phase: str, scan: dict,
                 fuzz_url = r.get("url", endpoint_url)
                 output.add_finding(
                     phase=phase,
-                    title="Undocumented API Parameter Accepted",
+                    title="Input Validation: Undocumented API Parameter Accepted",
                     severity="LOW",
                     url=fuzz_url,
                     detail=(f"Parameter '{param}' accepted at {endpoint_url} — "
@@ -6247,7 +6247,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
         for dp in sorted(_tool_discovered_paths):
             output.add_finding(
                 phase="discovery",
-                title="Endpoint Not in Scope File",
+                title="API Discovery: Endpoint Not in Scope File",
                 severity="INFO",
                 url=target_root.rstrip("/") + dp,
                 detail=(f"Endpoint '{dp}' was discovered during active probing but is "
@@ -6331,7 +6331,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                     if spec_was_provided and method not in spec_methods_for_path:
                         output.add_finding(
                             phase="discovery",
-                            title="HTTP Method Not in Scope File",
+                            title="API Discovery: HTTP Method Not in Scope File",
                             severity="INFO",
                             url=target_root.rstrip("/") + p,
                             detail=(f"HTTP {method} on '{p}' returned {status} but "
@@ -6841,7 +6841,7 @@ def phase_recon(settings: dict, sess: requests.Session,
     if _recon_wc is not None:
         output.add_finding(
             phase="recon",
-            title=f"Wildcard (*) Detected: {base_url}",
+            title=f"API Reconnaissance: Wildcard (*) Detected",
             severity="INFO",
             url=base_url,
             detail=(
@@ -7307,7 +7307,7 @@ def phase_fuzzing(settings: dict, sess: requests.Session,
                 if not _is_cors_preflight:
                     output.add_finding(
                         phase="fuzzing",
-                        title="Undocumented HTTP Method Accepted",
+                        title="Input Validation: Undocumented HTTP Method Accepted",
                         severity="MEDIUM",
                         url=url,
                         detail=(f"Method {method} returned HTTP {resp.status_code} "
@@ -7330,7 +7330,7 @@ def phase_fuzzing(settings: dict, sess: requests.Session,
                             abs(len(resp.text) - len(base_resp.text)) > 100):
                         output.add_finding(
                             phase="fuzzing",
-                            title="Undocumented Parameter Accepted",
+                            title="Input Validation: Undocumented Parameter Accepted",
                             severity="LOW",
                             url=test_url,
                             detail=(f"Parameter '{param}={val}' produced "
@@ -12505,29 +12505,28 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
         con.status("tls", "skip", "No TLS tool available")
         return
 
-    # Titles aligned with DVFastAPI/DV app expected_findings.json catalogue.
-    # VULNERABLE anchor variants catch testssl's explicit "VULNERABLE" output.
+    # Titles use "Category: Finding" format matching Fracture/Scattershot3 convention.
     _TLS_VULN_PATTERNS = {
-        "SSLv2 Protocol Supported (DROWN)":                    (re.compile(r'SSLv2\s+enabled|Accepted\s+SSLv2', re.I),           "CRITICAL"),
-        "SSLv3 Protocol Supported (POODLE)":                   (re.compile(r'SSLv3\s+enabled|Accepted\s+SSLv3', re.I),           "HIGH"),
-        "TLS 1.0 Protocol Supported (BEAST)":                  (re.compile(r'TLSv1\.0\s+enabled|Accepted\s+TLSv1\.0\b', re.I),  "MEDIUM"),
-        "TLS 1.1 Protocol Supported (Deprecated)":             (re.compile(r'TLSv1\.1\s+enabled|Accepted\s+TLSv1\.1', re.I),    "LOW"),
-        "RC4 Cipher Suite Enabled (CVE-2013-2566)":            (re.compile(r'\bRC4\b', re.I),                                    "HIGH"),
-        "NULL Cipher Suite Supported":                         (re.compile(r'NULL\s+Cipher|NULL-', re.I),                        "CRITICAL"),
-        "EXPORT Grade Cipher Suites Enabled (FREAK / LOGJAM)": (re.compile(r'\bEXPORT\b', re.I),                                 "HIGH"),
-        "3DES / SWEET32 Cipher Suite Enabled (CVE-2016-2183)": (re.compile(r'DES-CBC3|3DES|\bSWEET32\b', re.I),                  "MEDIUM"),
-        "Anonymous Cipher Suite Supported":                    (re.compile(r'\bADH\b|\bECDH-anon\b|\bANON\b', re.I),             "HIGH"),
-        "Weak RSA Certificate Key (1024-bit)":                 (re.compile(r'RSA Key.*?1024|1024\s*bit.*?(?:rsa|key)|Public Key.*?1024', re.I), "HIGH"),
-        "SHA-1 Certificate Signature Algorithm":               (re.compile(r'sha1WithRSA|Signature Algorithm.*SHA1\b|SHA1\s+Cert', re.I), "MEDIUM"),
-        "TLS Vulnerability: Heartbleed":                       (re.compile(r'heartbleed|VULNERABLE.*heartbleed', re.I),           "CRITICAL"),
-        "CRIME Vulnerability (TLS Compression Enabled)":       (re.compile(r'CRIME|VULNERABLE.*crime', re.I),                    "MEDIUM"),
-        "TLS Vulnerability: DROWN":                            (re.compile(r'DROWN|VULNERABLE.*drown', re.I),                    "HIGH"),
-        "TLS Vulnerability: LOGJAM":                           (re.compile(r'LOGJAM|VULNERABLE.*logjam', re.I),                  "HIGH"),
-        "TLS Vulnerability: FREAK":                            (re.compile(r'FREAK|VULNERABLE.*freak', re.I),                    "HIGH"),
-        "TLS Vulnerability: LUCKY13":                          (re.compile(r'lucky13', re.I),                                    "MEDIUM"),
-        "Self-Signed Certificate":                             (re.compile(r'self.?signed|Self signed', re.I),                   "HIGH"),
-        "Expired SSL Certificate":                             (re.compile(r'certif.*expir|expir.*certif|expired', re.I),        "MEDIUM"),
-        "SSL/TLS Forward Secrecy: Not Supported":              (re.compile(r'(?:Forward Secrecy|FS)\s+(?:is\s+)?NOT\s+(?:offered|supported)|No\s+FS\s+cipher|no.*forward.secrecy', re.I), "MEDIUM"),
+        "Deprecated Protocol Enabled: SSLv2 (DROWN)":             (re.compile(r'SSLv2\s+enabled|Accepted\s+SSLv2', re.I),           "CRITICAL"),
+        "Deprecated Protocol Enabled: SSLv3 (POODLE)":            (re.compile(r'SSLv3\s+enabled|Accepted\s+SSLv3', re.I),           "HIGH"),
+        "Deprecated Protocol Enabled: TLSv1.0 (BEAST)":           (re.compile(r'TLSv1\.0\s+enabled|Accepted\s+TLSv1\.0\b', re.I),  "MEDIUM"),
+        "Deprecated Protocol Enabled: TLSv1.1":                   (re.compile(r'TLSv1\.1\s+enabled|Accepted\s+TLSv1\.1', re.I),    "LOW"),
+        "Weak Cipher Identified: RC4 (CVE-2013-2566)":            (re.compile(r'\bRC4\b', re.I),                                    "HIGH"),
+        "Weak Cipher Identified: NULL":                            (re.compile(r'NULL\s+Cipher|NULL-', re.I),                        "CRITICAL"),
+        "Weak Cipher Identified: EXPORT (FREAK / LOGJAM)":        (re.compile(r'\bEXPORT\b', re.I),                                 "HIGH"),
+        "Weak Cipher Identified: 3DES / SWEET32 (CVE-2016-2183)": (re.compile(r'DES-CBC3|3DES|\bSWEET32\b', re.I),                  "MEDIUM"),
+        "Weak Cipher Identified: Anonymous":                      (re.compile(r'\bADH\b|\bECDH-anon\b|\bANON\b', re.I),             "HIGH"),
+        "SSL/TLS Certificate: Weak RSA Key (1024-bit)":           (re.compile(r'RSA Key.*?1024|1024\s*bit.*?(?:rsa|key)|Public Key.*?1024', re.I), "HIGH"),
+        "SSL/TLS Certificate: SHA-1 Signature":                   (re.compile(r'sha1WithRSA|Signature Algorithm.*SHA1\b|SHA1\s+Cert', re.I), "MEDIUM"),
+        "SSL/TLS Vulnerability: Heartbleed":                      (re.compile(r'heartbleed|VULNERABLE.*heartbleed', re.I),           "CRITICAL"),
+        "SSL/TLS Vulnerability: CRIME":                           (re.compile(r'CRIME|VULNERABLE.*crime', re.I),                    "MEDIUM"),
+        "SSL/TLS Vulnerability: DROWN":                           (re.compile(r'DROWN|VULNERABLE.*drown', re.I),                    "HIGH"),
+        "SSL/TLS Vulnerability: LOGJAM":                          (re.compile(r'LOGJAM|VULNERABLE.*logjam', re.I),                  "HIGH"),
+        "SSL/TLS Vulnerability: FREAK":                           (re.compile(r'FREAK|VULNERABLE.*freak', re.I),                    "HIGH"),
+        "SSL/TLS Vulnerability: LUCKY13":                         (re.compile(r'lucky13', re.I),                                    "MEDIUM"),
+        "SSL/TLS Certificate: Self-Signed":                       (re.compile(r'self.?signed|Self signed', re.I),                   "HIGH"),
+        "SSL/TLS Certificate: Expired":                           (re.compile(r'certif.*expir|expir.*certif|expired', re.I),        "MEDIUM"),
+        "SSL/TLS Forward Secrecy: Not Supported":                 (re.compile(r'(?:Forward Secrecy|FS)\s+(?:is\s+)?NOT\s+(?:offered|supported)|No\s+FS\s+cipher|no.*forward.secrecy', re.I), "MEDIUM"),
     }
 
     _tls_remediation = (
