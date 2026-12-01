@@ -1,6 +1,6 @@
 {
   "tool": "siphon",
-  "version": "1.0",
+  "version": "1.1",
   "checks": [
     {
       "id": "SI-MC-001",
@@ -72,6 +72,7 @@
       "id": "SI-MC-004",
       "title": "Webhook Signature Verification",
       "description": "Verify whether outbound webhooks from the application include a cryptographic signature that recipients can use to verify authenticity.",
+      "requires_tech": ["webhook"],
       "instructions": [
         "Identify whether the application sends outbound webhooks (check documentation, settings, or integration pages).",
         "If webhooks are present, configure a test webhook endpoint and trigger an event.",
@@ -95,6 +96,7 @@
       "id": "SI-MC-005",
       "title": "GraphQL Introspection Disabled in Production",
       "description": "Verify whether GraphQL introspection queries are disabled in the production environment, if the application uses GraphQL.",
+      "requires_tech": ["graphql"],
       "instructions": [
         "Identify the GraphQL endpoint (commonly /graphql, /gql, /api/graphql).",
         "Send an introspection query: {\"query\": \"{__schema{types{name}}}\"}",

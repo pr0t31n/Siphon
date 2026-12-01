@@ -7042,9 +7042,11 @@ def phase_recon(settings: dict, sess: requests.Session,
 
     # TRACE method detection
     con.status("recon", "running", "TRACE method detection")
+    _trace_found = False
     try:
         _trace_resp = sess.request("TRACE", base_url, timeout=timeout, allow_redirects=False)
         if _trace_resp is not None and _trace_resp.status_code in (200, 204):
+            _trace_found = True
             output.add_finding(
                 phase="recon",
                 title="HTTP Methods: Unsafe Methods Enabled",
@@ -7060,6 +7062,26 @@ def phase_recon(settings: dict, sess: requests.Session,
             )
     except Exception:
         pass
+    if not _trace_found:
+        try:
+            _opt_resp = sess.request("OPTIONS", base_url, timeout=timeout, allow_redirects=False)
+            if _opt_resp is not None:
+                _allow = _opt_resp.headers.get("Allow", "")
+                if re.search(r'\bTRACE\b', _allow, re.I):
+                    output.add_finding(
+                        phase="recon",
+                        title="HTTP Methods: Unsafe Methods Enabled",
+                        severity="MEDIUM",
+                        url=base_url,
+                        detail=(
+                            "The HTTP TRACE method is advertised in the Allow header. "
+                            "TRACE allows Cross-Site Tracing (XST) attacks."
+                        ),
+                        evidence=f"OPTIONS Allow header: {_allow}",
+                        remediation="Disable the HTTP TRACE method in your web server/proxy configuration.",
+                    )
+        except Exception:
+            pass
 
     # JSONP endpoint detection on common API paths
     con.status("recon", "running", "JSONP endpoint detection")
@@ -12015,6 +12037,12 @@ def phase_soap(settings: dict, sess: requests.Session,
                     allow_redirects=False,
                 )
                 if r is not None:
+                    _safe_op = re.sub(r'[^\w\-]', '_', _sop_name)[:40]
+                    _save_http_evidence(
+                        output, "soap", f"wsdl_op_{_safe_op}",
+                        r, endpoint_url=_sop_url + "/" + _sop_name,
+                        method="POST",
+                    )
                     _rb = r.text[:1000]
                     if _SOAP_ERR_DISCLOSURE_RE.search(_rb):
                         output.add_finding(
@@ -12033,6 +12061,20 @@ def phase_soap(settings: dict, sess: requests.Session,
                     if r.status_code == 200 and not re.search(
                             r'<(?:soap(?:env)?:)?Fault|unauthorized|forbidden|denied', _rb, re.I):
                         con.log(f"[soap] Operation {_sop_name} returned 200 (possibly accessible)", "INFO")
+                        output.add_finding(
+                            phase="soap",
+                            title=f"SOAP Operation Accessible Without Authentication: {_sop_name}",
+                            severity="MEDIUM",
+                            url=_sop_url,
+                            detail=(
+                                f"SOAP operation '{_sop_name}' (SOAPAction: {_sop_action}) "
+                                f"returned HTTP 200 to an unauthenticated request. "
+                                f"The operation may be accessible without valid credentials."
+                            ),
+                            evidence=f"SOAPAction: {_sop_action!r} → HTTP {r.status_code}; body[:300]: {_rb[:300]}",
+                            remediation="Require authentication on all SOAP operations. Return SOAP Fault for unauthenticated requests.",
+                            extra={"owasp": "API2:2023 Broken Authentication", "nist": "AC-3"},
+                        )
             except Exception:
                 pass
 
@@ -13392,7 +13434,7 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
     _TS_SKIP_IDS = frozenset({
         "overall_grade", "cert_revocation", "security_headers", "TLS1_2",
         "engine_problem", "scanProblem",
-        "cert_trust_wildcard", "OCSP_stapling", "cert_chain_of_trust",
+        "cert_chain_of_trust",
         "cert_certificatePolicies_EV", "cert_keyUsage", "cert_signatureAlgorithm",
     })
     _RE_TS_SUBJECT = re.compile(r"subject\s*[:/]\s*(.+)", re.I)
@@ -13451,9 +13493,18 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                 and "not vulnerable" not in ln.lower()
                 and "no rc4 ciphers" not in ln.lower()
                 and "potentially vulnerable" not in ln.lower()
+                and "no dh export" not in ln.lower()
+                and "but no dh export ciphers" not in ln.lower()
                 and not _TESTSSL_NOISE.search(ln)
             )
+            _TS_TEXT_SKIP_TITLES = frozenset({
+                "SSL/TLS Vulnerability: LOGJAM",
+                "SSL/TLS Vulnerability: FREAK",
+                "Weak Cipher Identified: EXPORT (FREAK / LOGJAM)",
+            })
             for _title, (pat, severity) in _TLS_VULN_PATTERNS.items():
+                if _title in _TS_TEXT_SKIP_TITLES:
+                    continue
                 if pat.search(_ts_filtered):
                     output.add_finding(
                         phase="tls",
@@ -13538,6 +13589,20 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                     source="testssl.sh",
                 )
 
+            # ── TLS 1.3 text-based detection (not in JSON findings) ────
+            if re.search(r'TLS 1\.3\s+not offered', _ts_out, re.I):
+                output.add_finding(
+                    phase="tls",
+                    title="SSL/TLS Configuration: TLS 1.3 Not Supported",
+                    severity="LOW",
+                    url=base_url,
+                    detail=f"TLS 1.3 is not offered on {host}:{port}. TLS 1.3 provides improved security and performance.",
+                    evidence="testssl.sh reported: TLS 1.3 not offered",
+                    remediation="Enable TLS 1.3 on the server for improved security and performance.",
+                    output_file=str(_ts_file),
+                    source="testssl.sh",
+                )
+
             # ── JSON-based structured finding extraction ─────────────────
             if _ts_json_f.exists():
                 try:
@@ -13573,8 +13638,11 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                             elif _tsf_id.startswith("FS"):
                                 if "offered" in _tsf_finding_lo and "not" not in _tsf_finding_lo:
                                     continue
-                                _tsf_title = "SSL/TLS Forward Secrecy: Not Supported"
-                                _tsf_risk  = "MEDIUM"
+                                if _tsf_id == "FS":
+                                    _tsf_title = "SSL/TLS Forward Secrecy: Not Supported"
+                                    _tsf_risk  = "MEDIUM"
+                                else:
+                                    continue
                             elif "self-signed" in _tsf_finding_lo or "self signed" in _tsf_finding_lo:
                                 _tsf_title = "SSL/TLS Certificate: Self-Signed"
                                 _tsf_risk  = "HIGH"
@@ -13620,6 +13688,10 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                             elif _tsf_id == "cipherlist_OBSOLETED":
                                 _tsf_title = "SSL/TLS Ciphers: Obsolete Ciphers"
                                 _tsf_risk  = "MEDIUM"
+                                if _tsf_finding and _tsf_finding.strip().lower() != "offered":
+                                    pass  # keep _tsf_finding as-is
+                                else:
+                                    _tsf_finding = "Obsolete cipher suites are accepted by the server."
                             elif _tsf_id == "cipherlist_LOW":
                                 if "not offered" in _tsf_finding_lo: continue
                                 _tsf_title = "SSL/TLS Ciphers: LOW-Grade Ciphers Accepted"
@@ -13644,6 +13716,24 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                                 if "not vulnerable" in _tsf_finding_lo: continue
                                 _tsf_title = "SSL/TLS Vulnerability: LUCKY13"
                                 _tsf_risk  = "MEDIUM" if "vulnerable" in _tsf_finding_lo else "INFO"
+                            elif _tsf_id == "OCSP_stapling":
+                                if "not offered" in _tsf_finding_lo:
+                                    _tsf_title = "SSL/TLS Configuration: OCSP Stapling Not Offered"
+                                    _tsf_risk  = "INFO"
+                                else:
+                                    continue
+                            elif _tsf_id == "cert_trust_wildcard":
+                                if "wildcard" in _tsf_finding_lo:
+                                    _tsf_title = "SSL/TLS Certificate: Wildcard Certificate"
+                                    _tsf_risk  = "INFO"
+                                else:
+                                    continue
+                            elif _tsf_id.startswith("cookie_"):
+                                if "f5" in _tsf_finding_lo or "big-ip" in _tsf_finding_lo:
+                                    _tsf_title = "Information Disclosure: F5 Load Balancer Cookie"
+                                    _tsf_risk  = "INFO"
+                                else:
+                                    continue
                             else:
                                 _tsf_title = f"TLS Finding: {_tsf_id}"
                         output.add_finding(
@@ -14377,11 +14467,12 @@ def _grpc_checks(target, output, timeout) -> None:
     import shutil as _sh
 
 def _strip_scheme(url_or_ip):
-    """Strip http(s):// prefix and port suffix from a URL to get bare IP/hostname."""
+    """Strip http(s):// prefix, port suffix, and URL path to get bare hostname/IP."""
     if not url_or_ip:
         return url_or_ip or ""
     import re as _re
     cleaned = _re.sub(r'^https?://', '', str(url_or_ip)).rstrip('/')
+    cleaned = cleaned.split('/')[0]
     cleaned = _re.sub(r':\d+$', '', cleaned)
     cleaned = _re.sub(r'(https?|ftp)$', '', cleaned)
     return cleaned.strip()
