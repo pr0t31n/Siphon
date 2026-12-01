@@ -4254,6 +4254,40 @@ def build_api_map(
             if is_rogue:
                 map_data[path]["rogue"] = True
 
+        # SOAP: add operations list and create per-operation sub-entries
+        if ep.get("is_soap"):
+            if "soap_operations" not in map_data[path]:
+                map_data[path]["soap_operations"] = []
+                map_data[path]["api_type"] = "SOAP"
+            op_name = ep.get("operation_id", "")
+            map_data[path]["soap_operations"].append({
+                "name":         op_name,
+                "soap_action":  ep.get("soap_action", ""),
+                "body_fields":  ep.get("body_fields", []),
+                "content_type": ep.get("content_type", "text/xml"),
+                "summary":      ep.get("summary", ""),
+            })
+            # Create a virtual sub-path so each operation appears distinctly
+            # in structure views: path#OperationName
+            if op_name:
+                _vpath = f"{path}#{op_name}"
+                map_data[_vpath] = {
+                    "from_spec":    True,
+                    "rogue":        False,
+                    "api_type":     "SOAP",
+                    "soap_action":  ep.get("soap_action", ""),
+                    "body_fields":  ep.get("body_fields", []),
+                    "methods":      {
+                        "POST": {
+                            "status_codes": [],
+                            "max_status":   None,
+                            "auth_required": ep.get("auth_required", False),
+                            "auth_users":   [],
+                            "rogue":        False,
+                        },
+                    },
+                }
+
         # Determine response code from inventory (tool-discovered endpoints carry status)
         summary = ep.get("summary", "")
         status_code = None
@@ -5905,16 +5939,19 @@ def phase_discovery(settings: dict, sess: requests.Session,
                                     "source": "WSDL policy section",
                                     "url": _desc_url,
                                 })
-                            # Extract SOAP operations as endpoints intel
+                            # Extract SOAP operations as endpoints intel —
+                            # use path#OperationName so each appears distinctly
                             _soap_ep_rows = []
                             for _sep in _desc_eps:
+                                _op_id = _sep.get("operation_id", "")
+                                _ep_path = _sep.get("path", "/")
                                 _soap_ep_rows.append({
-                                    "url":           _sep.get("path", "/"),
+                                    "url":           f"{_ep_path}#{_op_id}" if _op_id else _ep_path,
                                     "method":        "POST",
                                     "content_type":  "text/xml",
                                     "auth_required": _sep.get("auth_required", False),
                                     "parameters":    _sep.get("body_fields", []),
-                                    "source":        f"WSDL:{_sep.get('operation_id', '')}",
+                                    "source":        f"WSDL:{_op_id}",
                                     "soap_action":   _sep.get("soap_action", ""),
                                 })
                             _ie.emit_intel("software", _tech_items, bulk=True)
