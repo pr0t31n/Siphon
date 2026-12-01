@@ -57,6 +57,7 @@ import secrets
 import difflib
 import statistics
 import uuid
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
@@ -3358,6 +3359,14 @@ def _detect_spec_format(content_dict: dict | None, content_str: str) -> str:
         if "paths" in content_dict:
             return "swagger2"
     if content_str:
+        # WSDL (XML-based SOAP service descriptor)
+        if re.search(r'<(?:wsdl:)?definitions\b', content_str, re.I) and \
+                re.search(r'xmlns[:\s].*wsdl|<(?:wsdl:)?portType|<(?:wsdl:)?binding', content_str, re.I):
+            return "wsdl"
+        # WADL (XML-based REST service descriptor)
+        if re.search(r'<(?:wadl:)?application\b', content_str, re.I) and \
+                re.search(r'xmlns[:\s].*wadl|<(?:wadl:)?resources', content_str, re.I):
+            return "wadl"
         # GraphQL SDL
         if re.search(r'\btype\s+(?:Query|Mutation|Subscription)\b', content_str):
             return "graphql_sdl"
@@ -3936,6 +3945,21 @@ def _build_request(endpoint: dict, base_url: str, mutate: tuple = None,
         url = path
     else:
         url = base_url.rstrip("/") + "/" + path.lstrip("/")
+
+    # SOAP endpoints: use XML envelope body instead of JSON
+    if endpoint.get("is_soap"):
+        hdrs = {"Content-Type": "text/xml; charset=UTF-8"}
+        soap_action = endpoint.get("soap_action", "")
+        if soap_action:
+            hdrs["SOAPAction"] = f'"{soap_action}"'
+        envelope = endpoint.get("soap_envelope", "")
+        if envelope and isinstance(body, dict):
+            for k, v in body.items():
+                envelope = envelope.replace(f"?{k}?", str(v))
+        return {"method": method, "url": url, "params": query,
+                "json": None, "data": envelope.encode("utf-8") if envelope else None,
+                "headers": hdrs}
+
     return {"method": method, "url": url, "params": query,
             "json": body if isinstance(body, dict) else None, "headers": {}}
 
@@ -3958,6 +3982,10 @@ def _dispatch_spec_parse(content_dict: dict | None,
         result = _parse_insomnia_spec(content_dict)
     elif fmt == "har" and content_dict:
         result = _parse_har_spec(content_dict)
+    elif fmt == "wsdl" and content_str:
+        result = _parse_wsdl_spec(content_str)
+    elif fmt == "wadl" and content_str:
+        result = _parse_wadl_spec(content_str)
     elif content_dict and "paths" in content_dict:
         # Unknown / fallback: try OpenAPI parser
         result = _parse_openapi_spec(content_dict)
@@ -4327,6 +4355,300 @@ def update_api_map_from_findings(api_map: dict, findings: list, auth_cfg: "dict 
 
 
 # ---------------------------------------------------------------------------
+# WSDL / WADL spec parsers
+# ---------------------------------------------------------------------------
+
+_WSDL_NS = {
+    "wsdl":  "http://schemas.xmlsoap.org/wsdl/",
+    "soap":  "http://schemas.xmlsoap.org/wsdl/soap/",
+    "soap12": "http://schemas.xmlsoap.org/wsdl/soap12/",
+    "xsd":   "http://www.w3.org/2001/XMLSchema",
+    "s":     "http://www.w3.org/2001/XMLSchema",
+}
+
+
+def _parse_wsdl_spec(content_str: str) -> list:
+    """Parse a WSDL document and return a Siphon endpoint inventory.
+
+    Each WSDL operation becomes one inventory entry with method=POST,
+    the service endpoint as path, SOAPAction in headers, and a SOAP
+    envelope template as body_schema.
+    """
+    try:
+        root = ET.fromstring(content_str)
+    except ET.ParseError:
+        return []
+
+    # Resolve the default namespace — WSDL docs may or may not use a prefix
+    ns = dict(_WSDL_NS)
+    # Detect default namespace from root tag
+    _root_ns_match = re.match(r'\{([^}]+)\}', root.tag)
+    if _root_ns_match:
+        _root_ns = _root_ns_match.group(1)
+        if "wsdl" in _root_ns.lower():
+            ns["wsdl"] = _root_ns
+
+    # 1. Extract service endpoint URL(s) from <service>/<port>/<soap:address>
+    service_url = ""
+    for addr in root.iter():
+        tag_local = addr.tag.split("}")[-1] if "}" in addr.tag else addr.tag
+        if tag_local == "address" and addr.get("location"):
+            service_url = addr.get("location", "")
+            break
+    if not service_url:
+        # Try explicit namespace paths
+        for _ns_key in ("soap", "soap12"):
+            for addr in root.findall(f".//{{{ns[_ns_key]}}}address"):
+                if addr.get("location"):
+                    service_url = addr.get("location", "")
+                    break
+            if service_url:
+                break
+
+    # Parse service_url into a path (relative to base)
+    svc_parsed = urlparse(service_url) if service_url else None
+    svc_path = svc_parsed.path if svc_parsed and svc_parsed.path else "/"
+
+    # 2. Extract operations from <portType>/<operation>
+    operations = {}
+    for elem in root.iter():
+        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+        if tag_local == "portType":
+            for op_elem in elem:
+                op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
+                if op_local == "operation":
+                    op_name = op_elem.get("name", "")
+                    if op_name:
+                        # Extract input/output message refs
+                        input_msg = ""
+                        output_msg = ""
+                        for child in op_elem:
+                            child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+                            if child_local == "input":
+                                input_msg = child.get("message", "").split(":")[-1]
+                            elif child_local == "output":
+                                output_msg = child.get("message", "").split(":")[-1]
+                        operations[op_name] = {
+                            "input_msg": input_msg,
+                            "output_msg": output_msg,
+                            "soap_action": "",
+                        }
+
+    # 3. Extract SOAPAction from <binding>/<operation>/<soap:operation>
+    for elem in root.iter():
+        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+        if tag_local == "binding":
+            for op_elem in elem:
+                op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
+                if op_local == "operation":
+                    op_name = op_elem.get("name", "")
+                    for child in op_elem:
+                        child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+                        if child_local == "operation" and child.get("soapAction") is not None:
+                            if op_name in operations:
+                                operations[op_name]["soap_action"] = child.get("soapAction", "")
+
+    # 4. Extract message part types from <message> elements
+    messages = {}
+    for elem in root.iter():
+        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+        if tag_local == "message":
+            msg_name = elem.get("name", "")
+            parts = {}
+            for part in elem:
+                part_local = part.tag.split("}")[-1] if "}" in part.tag else part.tag
+                if part_local == "part":
+                    p_name = part.get("name", "")
+                    p_type = (part.get("type") or part.get("element") or "").split(":")[-1]
+                    if p_name:
+                        parts[p_name] = p_type
+            if msg_name:
+                messages[msg_name] = parts
+
+    # 5. Extract type definitions from <types>/<schema> for body schema
+    type_schemas = {}
+    for elem in root.iter():
+        tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+        if tag_local in ("complexType", "element"):
+            t_name = elem.get("name", "")
+            if not t_name:
+                continue
+            props = {}
+            for sub in elem.iter():
+                sub_local = sub.tag.split("}")[-1] if "}" in sub.tag else sub.tag
+                if sub_local == "element" and sub.get("name") and sub != elem:
+                    xsd_type = (sub.get("type") or "string").split(":")[-1]
+                    props[sub.get("name")] = _wsdl_xsd_to_json_type(xsd_type)
+            if props:
+                type_schemas[t_name] = props
+
+    # 6. Build inventory
+    inventory = []
+    tns = root.get("targetNamespace", "")
+
+    for op_name, op_info in operations.items():
+        # Build body schema from input message parts → type definitions
+        body_fields = []
+        body_schema = {"type": "object", "properties": {}}
+        input_msg = op_info["input_msg"]
+        if input_msg and input_msg in messages:
+            for part_name, part_type in messages[input_msg].items():
+                if part_type in type_schemas:
+                    for field_name, field_info in type_schemas[part_type].items():
+                        body_fields.append(field_name)
+                        body_schema["properties"][field_name] = field_info
+                else:
+                    body_fields.append(part_name)
+                    body_schema["properties"][part_name] = _wsdl_xsd_to_json_type(part_type)
+        elif input_msg:
+            # Input message name often matches a type name directly
+            # Try the message name or op_name variations
+            for candidate in (input_msg, op_name, f"{op_name}Request",
+                              f"{op_name}SoapIn"):
+                if candidate in type_schemas:
+                    for field_name, field_info in type_schemas[candidate].items():
+                        body_fields.append(field_name)
+                        body_schema["properties"][field_name] = field_info
+                    break
+
+        soap_action = op_info["soap_action"]
+        if not soap_action and tns:
+            soap_action = f"{tns.rstrip('/')}/{op_name}"
+
+        inventory.append({
+            "method":           "POST",
+            "path":             svc_path,
+            "params":           [],
+            "body_fields":      body_fields,
+            "body_schema":      body_schema,
+            "response_schemas": {},
+            "auth_required":    False,
+            "operation_id":     op_name,
+            "tags":             ["soap"],
+            "summary":          f"SOAP operation: {op_name}",
+            "soap_action":      soap_action,
+            "content_type":     "text/xml; charset=UTF-8",
+            "soap_envelope":    _build_soap_envelope(op_name, tns, body_fields),
+            "is_soap":          True,
+        })
+
+    return inventory
+
+
+def _wsdl_xsd_to_json_type(xsd_type: str) -> dict:
+    """Map an XSD type name to a JSON schema-style type dict."""
+    _map = {
+        "string": {"type": "string"},
+        "int": {"type": "integer"},
+        "integer": {"type": "integer"},
+        "long": {"type": "integer"},
+        "short": {"type": "integer"},
+        "decimal": {"type": "number"},
+        "float": {"type": "number"},
+        "double": {"type": "number"},
+        "boolean": {"type": "boolean"},
+        "date": {"type": "string", "format": "date"},
+        "dateTime": {"type": "string", "format": "date-time"},
+        "time": {"type": "string", "format": "time"},
+        "base64Binary": {"type": "string", "format": "byte"},
+        "anyURI": {"type": "string", "format": "uri"},
+    }
+    return dict(_map.get(xsd_type, {"type": "string"}))
+
+
+def _build_soap_envelope(operation: str, tns: str, fields: list) -> str:
+    """Build a minimal SOAP envelope template for a given operation."""
+    ns_attr = f' xmlns:tns="{tns}"' if tns else ''
+    prefix = "tns:" if tns else ""
+    body_parts = ""
+    for f in fields:
+        body_parts += f"<{prefix}{f}>?</{prefix}{f}>"
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"'
+        f'{ns_attr}>'
+        '<soapenv:Header/>'
+        f'<soapenv:Body><{prefix}{operation}>{body_parts}</{prefix}{operation}></soapenv:Body>'
+        '</soapenv:Envelope>'
+    )
+
+
+def _parse_wadl_spec(content_str: str) -> list:
+    """Parse a WADL document and return a Siphon endpoint inventory.
+
+    WADL (Web Application Description Language) describes REST APIs in XML.
+    """
+    try:
+        root = ET.fromstring(content_str)
+    except ET.ParseError:
+        return []
+
+    _wadl_ns = "http://wadl.dev.java.net/2009/02"
+    inventory = []
+
+    # Extract base from <resources base="...">
+    base_path = ""
+    for res_root in root.iter():
+        tag_local = res_root.tag.split("}")[-1] if "}" in res_root.tag else res_root.tag
+        if tag_local == "resources":
+            base_url = res_root.get("base", "")
+            if base_url:
+                base_path = urlparse(base_url).path.rstrip("/")
+            break
+
+    def _walk_resources(elem, parent_path=""):
+        for child in elem:
+            tag_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+            if tag_local == "resource":
+                rpath = parent_path + "/" + (child.get("path") or "").strip("/")
+                for method_elem in child:
+                    m_local = method_elem.tag.split("}")[-1] if "}" in method_elem.tag else method_elem.tag
+                    if m_local == "method":
+                        method = (method_elem.get("name") or "GET").upper()
+                        op_id = method_elem.get("id", "")
+                        params = []
+                        body_fields = []
+                        for p in method_elem.iter():
+                            p_local = p.tag.split("}")[-1] if "}" in p.tag else p.tag
+                            if p_local == "param":
+                                style = p.get("style", "query")
+                                loc = {"query": "query", "template": "path",
+                                       "header": "header", "matrix": "query"}.get(style, "query")
+                                params.append({
+                                    "name": p.get("name", ""),
+                                    "in": loc,
+                                    "required": p.get("required", "false").lower() == "true",
+                                    "type": (p.get("type") or "string").split(":")[-1],
+                                })
+                            elif p_local == "representation":
+                                for rep_param in p:
+                                    rp_local = rep_param.tag.split("}")[-1] if "}" in rep_param.tag else rep_param.tag
+                                    if rp_local == "param":
+                                        body_fields.append(rep_param.get("name", ""))
+                        inventory.append({
+                            "method": method,
+                            "path": base_path + rpath,
+                            "params": params,
+                            "body_fields": body_fields,
+                            "body_schema": {},
+                            "response_schemas": {},
+                            "auth_required": False,
+                            "operation_id": op_id,
+                            "tags": ["wadl"],
+                            "summary": f"WADL: {method} {rpath}",
+                        })
+                _walk_resources(child, rpath)
+
+    for res_root in root.iter():
+        tag_local = res_root.tag.split("}")[-1] if "}" in res_root.tag else res_root.tag
+        if tag_local == "resources":
+            _walk_resources(res_root, "")
+            break
+
+    return inventory
+
+
+# ---------------------------------------------------------------------------
 # Phase 0: Discovery — OpenAPI/Swagger spec parsing + endpoint inventory
 # ---------------------------------------------------------------------------
 
@@ -4351,6 +4673,22 @@ _DISCOVERY_PATHS = [
     "/api/spec.json",
     "/api/schema",
     "/schema.json",
+    # WSDL / SOAP descriptors
+    "/?wsdl",
+    "/?WSDL",
+    "/wsdl",
+    "/service.wsdl",
+    "/api.wsdl",
+    "/ws?wsdl",
+    "/soap?wsdl",
+    "/services?wsdl",
+    "/service.asmx?wsdl",
+    "/service.asmx?WSDL",
+    "/api/soap?wsdl",
+    # WADL (REST XML descriptor — Java/JAX-RS)
+    "/?wadl",
+    "/application.wadl",
+    "/api?_wadl",
 ]
 
 _AI_API_PATHS = [
@@ -5275,6 +5613,59 @@ def phase_discovery(settings: dict, sess: requests.Session,
             con.info(f"Applied spec credentials to session: {', '.join(applied)}")
 
     # ------------------------------------------------------------------ #
+    # 2b. Probe user-provided base URL for WSDL/WADL descriptors          #
+    # ------------------------------------------------------------------ #
+    # Even when a spec was provided, the base URL itself may also serve a
+    # WSDL or WADL.  When no spec was provided, this is the first thing
+    # tried — the user may have given us a SOAP endpoint URL without
+    # knowing it has a ?wsdl.
+    _wsdl_probed = False
+    _wsdl_re_disc = re.compile(
+        r'<(?:wsdl:)?definitions\b.*(?:xmlns.*wsdl|<(?:wsdl:)?portType)', re.I | re.S)
+    _wadl_re_disc = re.compile(
+        r'<(?:wadl:)?application\b.*(?:xmlns.*wadl|<(?:wadl:)?resources)', re.I | re.S)
+    for _desc_suffix in ("?wsdl", "?WSDL", "?wadl"):
+        if _shutdown_requested:
+            break
+        _desc_url = base_url.rstrip("/") + _desc_suffix
+        con.status("discovery", "running", f"Probing {_desc_suffix} on base URL")
+        _desc_resp = _safe_get(sess, _desc_url, timeout=timeout)
+        if _desc_resp and _desc_resp.status_code == 200:
+            _desc_ct = _desc_resp.headers.get("Content-Type", "")
+            _desc_text = _desc_resp.text[:4000]
+            if ("xml" in _desc_ct or _wsdl_re_disc.search(_desc_text) or
+                    _wadl_re_disc.search(_desc_text)):
+                _desc_eps, _, _desc_fmt = _load_spec_file(_desc_url, sess, timeout)
+                if _desc_eps:
+                    spec_was_provided = True
+                    _wsdl_probed = True
+                    for _ep in _desc_eps:
+                        _spec_path_set.add((_ep.get("path", "/")).rstrip("/") or "/")
+                    inventory.extend(_desc_eps)
+                    con.info(f"Discovered {_desc_fmt} at {_desc_url}: "
+                             f"{len(_desc_eps)} operations/endpoints")
+                    output.add_finding(
+                        phase="discovery",
+                        title="Sensitive File Exposed: API Descriptor Exposed",
+                        severity="MEDIUM" if _desc_fmt == "wsdl" else "LOW",
+                        url=_desc_url,
+                        detail=(
+                            f"API service descriptor ({_desc_fmt.upper()}) is publicly "
+                            f"accessible at {_desc_url}. "
+                            f"{len(_desc_eps)} operations/endpoints discovered. "
+                            "Exposed descriptors reveal full API structure."
+                        ),
+                        evidence=f"HTTP 200; format={_desc_fmt}; endpoints={len(_desc_eps)}",
+                        remediation=(
+                            "Restrict descriptor access to authorized clients only. "
+                            "Disable WSDL/WADL publication in production."
+                        ),
+                        extra={"owasp": "API9:2023 Improper Inventory Management",
+                               "nist": "CM-7"},
+                    )
+                    break
+
+    # ------------------------------------------------------------------ #
     # 3. Auto-probe well-known paths if no spec loaded yet                #
     # ------------------------------------------------------------------ #
     _ai_web_ui_seen: set = set()   # dedup web-UI action items by base URL
@@ -5284,7 +5675,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
             resp = _safe_get(sess, probe_url, timeout=timeout)
             if resp and resp.status_code == 200:
                 content_type = resp.headers.get("Content-Type", "")
-                if any(ct in content_type for ct in ("json", "yaml", "text")):
+                if any(ct in content_type for ct in ("json", "yaml", "text", "xml")):
                     ep_list, _, fmt = _load_spec_file(probe_url, sess, timeout)
                     if ep_list:
                         spec_was_provided = True
@@ -6830,7 +7221,10 @@ def _capture_baseline(sess, endpoint, base_url, timeout, samples: int = 2):
     for _ in range(max(1, samples)):
         try:
             r = sess.request(req["method"], req["url"],
-                             params=req["params"] or None, json=req["json"],
+                             params=req["params"] or None,
+                             json=req["json"],
+                             data=req.get("data"),
+                             headers=req.get("headers") or {},
                              timeout=timeout)
         except Exception:
             return None
@@ -11069,7 +11463,7 @@ def phase_verb_tampering(settings: dict, sess: requests.Session,
 # ---------------------------------------------------------------------------
 
 def phase_soap(settings: dict, sess: requests.Session,
-               output: OutputManager) -> None:
+               output: OutputManager, api_inventory: list = None) -> None:
     """Phase 18: SOAP and WS-Security testing."""
     output.set_phase_context(method="POST", from_spec=True, is_rogue=False)
     scan     = settings["scan"]
@@ -11078,54 +11472,131 @@ def phase_soap(settings: dict, sess: requests.Session,
     target   = _parse_target(base_url)
     root     = f"{target['scheme']}://{target['netloc']}"
 
+    # Check if WSDL was already parsed during Phase 0 discovery
+    _soap_inv = [ep for ep in (api_inventory or []) if ep.get("is_soap")]
+    _has_wsdl_inventory = bool(_soap_inv)
+
     con.status("soap", "running", "WSDL enumeration")
 
     # 1. WSDL enumeration — discover operations and types
-    _wsdl_paths = [
-        "/?wsdl", "/?WSDL", "/wsdl", "/service.wsdl", "/api.wsdl",
-        "/ws?wsdl", "/soap?wsdl", "/soap/wsdl", "/services?wsdl",
-    ]
+    # Skip re-probing if Phase 0 already found a WSDL
     wsdl_url    = None
     wsdl_body   = ""
-    _wsdl_re    = re.compile(r'<wsdl:|<definitions\s|xmlns.*wsdl|<portType|<binding\s', re.I)
-    _op_re      = re.compile(r'<(?:wsdl:)?operation\s+name="([^"]+)"', re.I)
+    operations  = []
 
-    for wp in _wsdl_paths:
-        if _shutdown_requested:
-            break
-        wurl = root + wp if not wp.startswith("http") else wp
-        wr = _safe_get(sess, wurl, timeout=timeout)
-        if wr is not None and wr.status_code == 200 and _wsdl_re.search(wr.text[:2000]):
-            wsdl_url  = wurl
-            wsdl_body = wr.text
-            operations = _op_re.findall(wsdl_body)
-            output.add_finding(
-                phase="soap",
-                title="Enumeration: WSDL Service Definition Exposed",
-                severity="MEDIUM",
-                url=wurl,
-                detail=(
-                    f"The WSDL service definition is publicly accessible at {wurl}. "
-                    f"Operations discovered: {', '.join(operations[:20]) if operations else 'unknown'}. "
-                    "Exposed WSDL documents reveal service structure, operation names, and data types "
-                    "which aid targeted exploitation."
-                ),
-                evidence=f"HTTP {wr.status_code}; operations found: {len(operations)}; excerpt: {wsdl_body[:300]}",
-                remediation=(
-                    "Restrict WSDL access to authorized clients only. "
-                    "Require authentication before serving the WSDL document. "
-                    "Review all exposed operations for unnecessary exposure."
-                ),
-                extra={"owasp": "API9:2023 Improper Inventory Management", "nist": "CM-7"},
-            )
-            con.log(f"[soap] WSDL found at {wurl}: {len(operations)} operations", "SUCCESS")
-            break
+    if _has_wsdl_inventory:
+        con.info(f"[soap] Using {len(_soap_inv)} SOAP operations from WSDL discovered in Phase 0")
+        operations = [ep.get("operation_id", "") for ep in _soap_inv]
+    else:
+        _wsdl_paths = [
+            "/?wsdl", "/?WSDL", "/wsdl", "/service.wsdl", "/api.wsdl",
+            "/ws?wsdl", "/soap?wsdl", "/soap/wsdl", "/services?wsdl",
+        ]
+        # Also try ?wsdl on the user-provided base URL path
+        _base_path = urlparse(base_url).path.rstrip("/")
+        if _base_path and _base_path != "/":
+            _wsdl_paths.insert(0, _base_path + "?wsdl")
+            _wsdl_paths.insert(1, _base_path + "?WSDL")
+
+        _wsdl_re    = re.compile(r'<wsdl:|<definitions\s|xmlns.*wsdl|<portType|<binding\s', re.I)
+        _op_re      = re.compile(r'<(?:wsdl:)?operation\s+name="([^"]+)"', re.I)
+
+        for wp in _wsdl_paths:
+            if _shutdown_requested:
+                break
+            wurl = root + wp if not wp.startswith("http") else wp
+            wr = _safe_get(sess, wurl, timeout=timeout)
+            if wr is not None and wr.status_code == 200 and _wsdl_re.search(wr.text[:2000]):
+                wsdl_url  = wurl
+                wsdl_body = wr.text
+                operations = _op_re.findall(wsdl_body)
+                output.add_finding(
+                    phase="soap",
+                    title="Enumeration: WSDL Service Definition Exposed",
+                    severity="MEDIUM",
+                    url=wurl,
+                    detail=(
+                        f"The WSDL service definition is publicly accessible at {wurl}. "
+                        f"Operations discovered: {', '.join(operations[:20]) if operations else 'unknown'}. "
+                        "Exposed WSDL documents reveal service structure, operation names, and data types "
+                        "which aid targeted exploitation."
+                    ),
+                    evidence=f"HTTP {wr.status_code}; operations found: {len(operations)}; excerpt: {wsdl_body[:300]}",
+                    remediation=(
+                        "Restrict WSDL access to authorized clients only. "
+                        "Require authentication before serving the WSDL document. "
+                        "Review all exposed operations for unnecessary exposure."
+                    ),
+                    extra={"owasp": "API9:2023 Improper Inventory Management", "nist": "CM-7"},
+                )
+                con.log(f"[soap] WSDL found at {wurl}: {len(operations)} operations", "SUCCESS")
+                # Also parse and add to inventory if we didn't have it from Phase 0
+                _late_eps = _parse_wsdl_spec(wsdl_body)
+                if _late_eps:
+                    _soap_inv = _late_eps
+                    _has_wsdl_inventory = True
+                break
+
+    # 1b. WSDL-informed targeted SOAP testing — test each operation with its
+    # real SOAPAction and envelope template from the parsed WSDL
+    if _has_wsdl_inventory:
+        con.status("soap", "running", f"Testing {len(_soap_inv)} WSDL operations")
+        for _sop in _soap_inv[:50]:
+            _check_pause()
+            if _shutdown_requested:
+                break
+            _sop_name = _sop.get("operation_id", "unknown")
+            _sop_action = _sop.get("soap_action", "")
+            _sop_envelope = _sop.get("soap_envelope", "")
+            _sop_path = _sop.get("path", "/")
+            _sop_url = root + _sop_path if not _sop_path.startswith("http") else _sop_path
+            if not _sop_envelope:
+                continue
+            try:
+                r = sess.post(
+                    _sop_url,
+                    data=_sop_envelope.encode("utf-8"),
+                    headers={
+                        "Content-Type": "text/xml; charset=UTF-8",
+                        "SOAPAction": f'"{_sop_action}"',
+                    },
+                    timeout=timeout,
+                    allow_redirects=False,
+                )
+                if r is not None:
+                    _rb = r.text[:1000]
+                    # Check for verbose error disclosure
+                    if re.search(r'stack\s*trace|Exception|NullPointer|ClassCast|'
+                                 r'<faultstring>.*(?:Error|Exception|null)',
+                                 _rb, re.I):
+                        output.add_finding(
+                            phase="soap",
+                            title=f"SOAP Operation Error Disclosure: {_sop_name}",
+                            severity="MEDIUM",
+                            url=_sop_url,
+                            detail=(
+                                f"SOAP operation '{_sop_name}' (SOAPAction: {_sop_action}) "
+                                f"returned a verbose error response disclosing implementation details."
+                            ),
+                            evidence=f"SOAPAction: {_sop_action!r} → HTTP {r.status_code}; {_rb[:300]}",
+                            remediation="Return generic SOAP faults in production. Log details server-side only.",
+                            extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-11"},
+                        )
+                    # Check for successful unauthenticated access
+                    if r.status_code == 200 and not re.search(
+                            r'<(?:soap(?:env)?:)?Fault|unauthorized|forbidden|denied', _rb, re.I):
+                        con.log(f"[soap] Operation {_sop_name} returned 200 (possibly accessible)", "INFO")
+            except Exception:
+                pass
 
     # 2. SOAPAction header spoofing
     con.status("soap", "running", "SOAPAction header spoofing")
     _soap_endpoints = [root + p for p in ["/soap", "/ws", "/services", "/api/soap", "/webservice"]]
     if wsdl_url:
         _soap_endpoints.insert(0, wsdl_url.split("?")[0])
+    # Add the user-provided base URL as a SOAP endpoint candidate
+    if base_url not in _soap_endpoints:
+        _soap_endpoints.insert(0, base_url)
 
     _soap_spoof_actions = [
         "urn:admin", "urn:AdminService#getUsers", "#getUsers",
@@ -13508,7 +13979,7 @@ def main() -> None:
 
             # Phase 18: SOAP / WS-Security
             if not _skip("soap"):
-                _run_phase("soap", phase_soap, _ctx_s, sess, output)
+                _run_phase("soap", phase_soap, _ctx_s, sess, output, api_inventory)
 
             if _shutdown_requested:
                 output.save_all(api_inventory)
