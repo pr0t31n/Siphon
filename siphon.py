@@ -3960,10 +3960,14 @@ def _build_request(endpoint: dict, base_url: str, mutate: tuple = None,
 
     # SOAP endpoints: use XML envelope body instead of JSON
     if endpoint.get("is_soap"):
-        hdrs = {"Content-Type": "text/xml; charset=UTF-8"}
         soap_action = endpoint.get("soap_action", "")
-        if soap_action:
-            hdrs["SOAPAction"] = f'"{soap_action}"'
+        _sv = endpoint.get("soap_version", "1.1")
+        if _sv == "1.2":
+            hdrs = {"Content-Type": f'application/soap+xml; charset=UTF-8; action="{soap_action}"'}
+        else:
+            hdrs = {"Content-Type": "text/xml; charset=UTF-8"}
+            if soap_action:
+                hdrs["SOAPAction"] = f'"{soap_action}"'
         envelope = endpoint.get("soap_envelope", "")
         if envelope and isinstance(body, dict):
             for k, v in body.items():
@@ -4564,20 +4568,58 @@ def _parse_wsdl_spec(content_str: str, sess=None, timeout: int = 10,
                                     "soap_action": "",
                                 }
 
-    # 3. Extract SOAPAction from <binding>/<operation>/<soap:operation>
+    # 3. Extract SOAPAction, SOAP version, custom headers from bindings
+    _binding_soap_version = "1.1"
+    _non_http_bindings = []
+    _op_required_headers = {}  # op_name → [{"message": ..., "part": ...}]
     for _tree in _all_trees:
         for elem in _tree.iter():
             tag_local = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
             if tag_local == "binding":
+                # Detect SOAP 1.2 binding element
+                for child in elem:
+                    child_ns = child.tag.split("}")[0].strip("{") if "}" in child.tag else ""
+                    child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+                    if child_local == "binding":
+                        if "soap12" in child_ns or "wsdl/soap12" in child_ns:
+                            _binding_soap_version = "1.2"
+                        # Detect non-HTTP transport
+                        _transport = child.get("transport", "")
+                        if _transport and "http" not in _transport.lower():
+                            _non_http_bindings.append({
+                                "transport": _transport,
+                                "binding_name": elem.get("name", ""),
+                            })
                 for op_elem in elem:
                     op_local = op_elem.tag.split("}")[-1] if "}" in op_elem.tag else op_elem.tag
                     if op_local == "operation":
                         op_name = op_elem.get("name", "")
+                        _hdrs_for_op = []
                         for child in op_elem:
                             child_local = child.tag.split("}")[-1] if "}" in child.tag else child.tag
                             if child_local == "operation" and child.get("soapAction") is not None:
                                 if op_name in operations:
                                     operations[op_name]["soap_action"] = child.get("soapAction", "")
+                            # Gap 10: custom SOAP header detection
+                            if child_local in ("input", "output"):
+                                for hdr_el in child:
+                                    hdr_local = hdr_el.tag.split("}")[-1] if "}" in hdr_el.tag else hdr_el.tag
+                                    if hdr_local == "header" and hdr_el.get("message"):
+                                        _hdrs_for_op.append({
+                                            "message": hdr_el.get("message", "").split(":")[-1],
+                                            "part": hdr_el.get("part", ""),
+                                        })
+                        if _hdrs_for_op and op_name:
+                            _op_required_headers[op_name] = _hdrs_for_op
+    # Gap 9: scan for non-HTTP soap:address locations
+    for _tree in _all_trees:
+        for addr in _tree.iter():
+            tag_local = addr.tag.split("}")[-1] if "}" in addr.tag else addr.tag
+            if tag_local == "address" and addr.get("location"):
+                _loc = addr.get("location", "")
+                for _proto in ("net.tcp://", "net.pipe://", "net.msmq://"):
+                    if _loc.startswith(_proto):
+                        _non_http_bindings.append({"transport": _proto.rstrip("://"), "address": _loc})
 
     # 4. Extract message part types from <message> elements across all trees
     messages = {}
@@ -4662,6 +4704,7 @@ def _parse_wsdl_spec(content_str: str, sess=None, timeout: int = 10,
         if not soap_action and _op_tns:
             soap_action = f"{_op_tns.rstrip('/')}/{op_name}"
 
+        _sv = _binding_soap_version
         inventory.append({
             "method":           "POST",
             "path":             svc_path,
@@ -4674,9 +4717,15 @@ def _parse_wsdl_spec(content_str: str, sess=None, timeout: int = 10,
             "tags":             ["soap"],
             "summary":          f"SOAP operation: {op_name}",
             "soap_action":      soap_action,
-            "content_type":     "text/xml; charset=UTF-8",
-            "soap_envelope":    _build_soap_envelope(op_name, _op_tns, body_fields),
+            "content_type":     (f'application/soap+xml; charset=UTF-8; action="{soap_action}"'
+                                 if _sv == "1.2" else "text/xml; charset=UTF-8"),
+            "soap_envelope":    (_build_soap12_envelope(op_name, _op_tns, body_fields)
+                                 if _sv == "1.2"
+                                 else _build_soap_envelope(op_name, _op_tns, body_fields)),
+            "soap_version":     _sv,
             "is_soap":          True,
+            "required_headers": _op_required_headers.get(op_name, []),
+            "non_http_bindings": _non_http_bindings,
         })
 
     return inventory
@@ -4718,6 +4767,43 @@ def _build_soap_envelope(operation: str, tns: str, fields: list) -> str:
         f'<soapenv:Body><{prefix}{operation}>{body_parts}</{prefix}{operation}></soapenv:Body>'
         '</soapenv:Envelope>'
     )
+
+
+def _build_soap12_envelope(operation: str, tns: str, fields: list) -> str:
+    """Build a minimal SOAP 1.2 envelope template for a given operation."""
+    ns_attr = f' xmlns:tns="{tns}"' if tns else ''
+    prefix = "tns:" if tns else ""
+    body_parts = ""
+    for f in fields:
+        body_parts += f"<{prefix}{f}>?</{prefix}{f}>"
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<soap12:Envelope xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"'
+        f'{ns_attr}>'
+        '<soap12:Header/>'
+        f'<soap12:Body><{prefix}{operation}>{body_parts}</{prefix}{operation}></soap12:Body>'
+        '</soap12:Envelope>'
+    )
+
+
+_SOAP_FUZZ_VALUES = {
+    "string":    ["SiphonTest", "", "A" * 500, "<script>alert(1)</script>", "' OR '1'='1"],
+    "integer":   ["0", "-1", "2147483647", "99999999999999"],
+    "number":    ["0.0", "-1.1", "999999999.99"],
+    "boolean":   ["true", "false", "2", "yes"],
+    "date":      ["2026-01-01", "0001-01-01", "9999-12-31", "not-a-date"],
+    "date-time": ["2026-01-01T00:00:00Z", "0001-01-01T00:00:00Z"],
+    "byte":      ["QUFB", ""],
+    "guid":      ["00000000-0000-0000-0000-000000000000"],
+}
+
+_SOAP_ERR_DISCLOSURE_RE = re.compile(
+    r'stack\s*trace|System\.\w+Exception|NullPointer|ClassCast|'
+    r'NullReferenceException|FormatException|InvalidOperationException|'
+    r'SqlException|ORA-\d|SQLSTATE|Object reference not set|'
+    r'<faultstring>.*(?:Error|Exception|null|Internal)',
+    re.I
+)
 
 
 def _parse_wadl_spec(content_str: str) -> list:
@@ -11910,26 +11996,26 @@ def phase_soap(settings: dict, sess: requests.Session,
             _sop_action = _sop.get("soap_action", "")
             _sop_envelope = _sop.get("soap_envelope", "")
             _sop_path = _sop.get("path", "/")
+            _sop_sv = _sop.get("soap_version", "1.1")
             _sop_url = root + _sop_path if not _sop_path.startswith("http") else _sop_path
             if not _sop_envelope:
                 continue
+            if _sop_sv == "1.2":
+                _sop_hdrs = {"Content-Type": f'application/soap+xml; charset=UTF-8; action="{_sop_action}"'}
+            else:
+                _sop_hdrs = {"Content-Type": "text/xml; charset=UTF-8",
+                             "SOAPAction": f'"{_sop_action}"'}
             try:
                 r = sess.post(
                     _sop_url,
                     data=_sop_envelope.encode("utf-8"),
-                    headers={
-                        "Content-Type": "text/xml; charset=UTF-8",
-                        "SOAPAction": f'"{_sop_action}"',
-                    },
+                    headers=_sop_hdrs,
                     timeout=timeout,
                     allow_redirects=False,
                 )
                 if r is not None:
                     _rb = r.text[:1000]
-                    # Check for verbose error disclosure
-                    if re.search(r'stack\s*trace|Exception|NullPointer|ClassCast|'
-                                 r'<faultstring>.*(?:Error|Exception|null)',
-                                 _rb, re.I):
+                    if _SOAP_ERR_DISCLOSURE_RE.search(_rb):
                         output.add_finding(
                             phase="soap",
                             title=f"SOAP Operation Error Disclosure: {_sop_name}",
@@ -11943,7 +12029,6 @@ def phase_soap(settings: dict, sess: requests.Session,
                             remediation="Return generic SOAP faults in production. Log details server-side only.",
                             extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-11"},
                         )
-                    # Check for successful unauthenticated access
                     if r.status_code == 200 and not re.search(
                             r'<(?:soap(?:env)?:)?Fault|unauthorized|forbidden|denied', _rb, re.I):
                         con.log(f"[soap] Operation {_sop_name} returned 200 (possibly accessible)", "INFO")
@@ -12180,6 +12265,666 @@ def phase_soap(settings: dict, sess: requests.Session,
                     break
         except Exception:
             pass
+
+    # 6. WCF metadata endpoint discovery (Gap 3)
+    con.status("soap", "running", "WCF metadata endpoint discovery")
+    _base_path = urlparse(base_url).path.rstrip("/")
+    _wcf_meta_probes = [
+        (_base_path + "?disco",    "WCF Discovery Document", "discovery", "INFO"),
+        (_base_path + "/mex",      "WCF Metadata Exchange Endpoint", "mex", "INFO"),
+        (root.rstrip("/") + "/mex", "WCF Metadata Exchange Endpoint", "mex", "INFO"),
+        (_base_path + "?xsd=xsd0", "WCF XSD Schema", "xsd", "INFO"),
+        (_base_path + "?xsd=xsd1", "WCF XSD Schema", "xsd", "INFO"),
+        (_base_path + "?xsd=xsd2", "WCF XSD Schema", "xsd", "INFO"),
+        ("/trace.axd",             "ASP.NET Trace Endpoint", "trace", "MEDIUM"),
+    ]
+    _wcf_meta_seen = set()
+    for _mp_path, _mp_title, _mp_type, _mp_risk in _wcf_meta_probes:
+        _check_pause()
+        if _shutdown_requested:
+            break
+        _mp_url = root + _mp_path if not _mp_path.startswith("http") else _mp_path
+        if _mp_url in _wcf_meta_seen:
+            continue
+        _wcf_meta_seen.add(_mp_url)
+        try:
+            _mp_r = _safe_get(sess, _mp_url, timeout=timeout)
+            if _mp_r is None or _mp_r.status_code != 200 or len(_mp_r.text) < 50:
+                continue
+            _mp_body = _mp_r.text[:2000]
+            _is_relevant = False
+            if _mp_type == "discovery" and ("disco:discovery" in _mp_body.lower() or "contractRef" in _mp_body):
+                _is_relevant = True
+            elif _mp_type == "mex" and ("Metadata" in _mp_body or "wsdl:" in _mp_body.lower() or "wsx:" in _mp_body.lower()):
+                _is_relevant = True
+            elif _mp_type == "xsd" and ("<xs:" in _mp_body or "<xsd:" in _mp_body or "XMLSchema" in _mp_body):
+                _is_relevant = True
+            elif _mp_type == "trace" and ("Application Trace" in _mp_body or "Request Details" in _mp_body):
+                _is_relevant = True
+            if _is_relevant:
+                output.add_finding(
+                    phase="soap",
+                    title=f"WCF Metadata Exposed: {_mp_title}",
+                    severity=_mp_risk,
+                    url=_mp_url,
+                    detail=(
+                        f"The WCF/ASP.NET metadata endpoint at {_mp_url} is publicly accessible. "
+                        "Exposed metadata reveals service structure, type definitions, and implementation "
+                        "details that aid targeted exploitation."
+                    ),
+                    evidence=f"HTTP {_mp_r.status_code}; body[:300]: {_mp_body[:300]}",
+                    remediation=(
+                        "Disable metadata endpoints in production. Set "
+                        "<serviceMetadata httpGetEnabled=\"false\"/> in web.config. "
+                        "Remove /trace.axd handler in production deployments."
+                    ),
+                    extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "CM-7"},
+                )
+                con.log(f"[soap] WCF metadata found: {_mp_title} at {_mp_url}", "SUCCESS")
+        except Exception:
+            pass
+
+    # 7. Data contract fuzzing with typed envelopes (Gap 2)
+    if _has_wsdl_inventory:
+        con.status("soap", "running", "Data contract fuzzing")
+        _fuzz_err_found = set()
+        for _sop in _soap_inv[:50]:
+            _check_pause()
+            if _shutdown_requested:
+                break
+            _sop_name = _sop.get("operation_id", "unknown")
+            if _sop_name in _fuzz_err_found:
+                continue
+            _sop_action = _sop.get("soap_action", "")
+            _sop_envelope = _sop.get("soap_envelope", "")
+            _sop_path = _sop.get("path", "/")
+            _sop_sv = _sop.get("soap_version", "1.1")
+            _sop_url = root + _sop_path if not _sop_path.startswith("http") else _sop_path
+            _sop_schema = _sop.get("body_schema", {})
+            _sop_fields = _sop.get("body_fields", [])
+            if not _sop_envelope or not _sop_fields:
+                continue
+            if _sop_sv == "1.2":
+                _fh = {"Content-Type": f'application/soap+xml; charset=UTF-8; action="{_sop_action}"'}
+            else:
+                _fh = {"Content-Type": "text/xml; charset=UTF-8", "SOAPAction": f'"{_sop_action}"'}
+            _schema_props = _sop_schema.get("properties", {})
+            # Build fuzz vectors: pick type-appropriate values for each field
+            _fuzz_cases = []
+            for _fi, _fname in enumerate(_sop_fields[:5]):
+                _ftype = _schema_props.get(_fname, {}).get("type", "string")
+                _ffmt = _schema_props.get(_fname, {}).get("format", "")
+                _fkey = _ffmt if _ffmt in _SOAP_FUZZ_VALUES else _ftype
+                _vals = _SOAP_FUZZ_VALUES.get(_fkey, _SOAP_FUZZ_VALUES["string"])
+                for _fval in _vals[:3]:
+                    _env = _sop_envelope
+                    for _fn2 in _sop_fields:
+                        _placeholder = f">{_fn2}<" if f">{_fn2}<" in _env else f">?<"
+                        if _fn2 == _fname:
+                            _env = _env.replace(f">{_fn2}<" if f">{_fn2}<" in _env else ">?<",
+                                                f">{_fval}<", 1)
+                        else:
+                            _env = _env.replace(">?<", ">SiphonTest<", 1)
+                    _fuzz_cases.append((_fname, _fval, _env))
+                    if len(_fuzz_cases) >= 4:
+                        break
+                if len(_fuzz_cases) >= 4:
+                    break
+            for _fname, _fval, _env in _fuzz_cases:
+                _check_pause()
+                if _shutdown_requested or _sop_name in _fuzz_err_found:
+                    break
+                try:
+                    r = sess.post(_sop_url, data=_env.encode("utf-8"),
+                                  headers=_fh, timeout=timeout, allow_redirects=False)
+                    if r is not None and _SOAP_ERR_DISCLOSURE_RE.search(r.text[:1000]):
+                        _fuzz_err_found.add(_sop_name)
+                        output.add_finding(
+                            phase="soap",
+                            title=f"Data Contract Error Disclosure: {_sop_name}",
+                            severity="MEDIUM",
+                            url=_sop_url,
+                            detail=(
+                                f"SOAP operation '{_sop_name}' disclosed error details when field "
+                                f"'{_fname}' received value {_fval!r}. Typed input fuzzing triggered "
+                                "verbose error responses that reveal implementation details."
+                            ),
+                            evidence=f"Field: {_fname}, Value: {_fval!r} → HTTP {r.status_code}; {r.text[:300]}",
+                            remediation=(
+                                "Implement strict XSD schema validation on all SOAP inputs. "
+                                "Return generic fault messages in production."
+                            ),
+                            extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-11"},
+                        )
+                        con.log(f"[soap] Data contract error: {_sop_name} field={_fname} val={_fval!r}", "SUCCESS")
+                except Exception:
+                    pass
+        if _fuzz_err_found:
+            con.log(f"[soap] Data contract fuzzing: {len(_fuzz_err_found)} operations disclosed errors", "INFO")
+
+    # 8. MTOM message processing detection (Gap 4)
+    con.status("soap", "running", "MTOM processing detection")
+    _mtom_envelope = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+        '<soapenv:Header/>'
+        '<soapenv:Body><req xmlns="urn:test"><param>siphon_mtom_probe</param></req></soapenv:Body>'
+        '</soapenv:Envelope>'
+    )
+    _mtom_body = (
+        '--MTOM_BOUNDARY\r\n'
+        'Content-Type: application/xop+xml; charset=UTF-8; type="text/xml"\r\n'
+        'Content-Transfer-Encoding: 8bit\r\n'
+        'Content-ID: <rootpart@siphon>\r\n'
+        '\r\n'
+        f'{_mtom_envelope}\r\n'
+        '--MTOM_BOUNDARY\r\n'
+        'Content-Type: application/octet-stream\r\n'
+        'Content-Transfer-Encoding: binary\r\n'
+        'Content-ID: <attachment@siphon>\r\n'
+        '\r\n'
+        'SIPHON_BINARY_PROBE\r\n'
+        '--MTOM_BOUNDARY--\r\n'
+    )
+    for sep in _soap_endpoints[:2]:
+        _check_pause()
+        if _shutdown_requested:
+            break
+        try:
+            r = sess.post(
+                sep,
+                data=_mtom_body.encode("utf-8"),
+                headers={
+                    "Content-Type": ('multipart/related; type="application/xop+xml"; '
+                                     'start="<rootpart@siphon>"; start-info="text/xml"; '
+                                     'boundary="MTOM_BOUNDARY"'),
+                },
+                timeout=timeout,
+                allow_redirects=False,
+            )
+            if r is not None and r.status_code in (200, 500):
+                _rb = r.text[:500]
+                if re.search(r'Envelope|Fault|soapenv:|soap:', _rb, re.I):
+                    output.add_finding(
+                        phase="soap",
+                        title="MTOM Message Processing Supported",
+                        severity="INFO",
+                        url=sep,
+                        detail=(
+                            "The SOAP endpoint processed a MTOM (Message Transmission Optimization "
+                            "Mechanism) multipart/related request and returned a SOAP response. "
+                            "MTOM support indicates binary attachment handling capability, which "
+                            "expands the attack surface to include binary deserialization, "
+                            "malformed XOP includes, and oversized attachment processing."
+                        ),
+                        evidence=f"MTOM request → HTTP {r.status_code}; {_rb[:300]}",
+                        remediation=(
+                            "Restrict MTOM processing to required services only. "
+                            "Validate attachment sizes and types. "
+                            "Consider disabling MTOM if binary attachments are not needed."
+                        ),
+                        extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-10"},
+                    )
+                    con.log(f"[soap] MTOM processing confirmed at {sep}", "SUCCESS")
+                    break
+        except Exception:
+            pass
+
+    # 9. WS-ReliableMessaging detection (Gap 5)
+    con.status("soap", "running", "WS-ReliableMessaging detection")
+    _wsrm_envelope = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" '
+        'xmlns:wsrm="http://docs.oasis-open.org/ws-rx/wsrm/200702" '
+        'xmlns:wsa="http://www.w3.org/2005/08/addressing">'
+        '<soapenv:Header/>'
+        '<soapenv:Body>'
+        '<wsrm:CreateSequence>'
+        '<wsrm:AcksTo><wsa:Address>http://www.w3.org/2005/08/addressing/anonymous</wsa:Address></wsrm:AcksTo>'
+        '</wsrm:CreateSequence>'
+        '</soapenv:Body></soapenv:Envelope>'
+    )
+    for sep in _soap_endpoints[:2]:
+        _check_pause()
+        if _shutdown_requested:
+            break
+        try:
+            r = sess.post(
+                sep,
+                data=_wsrm_envelope.encode("utf-8"),
+                headers={"Content-Type": "text/xml; charset=UTF-8", "SOAPAction": '""'},
+                timeout=timeout,
+                allow_redirects=False,
+            )
+            if r is not None and "CreateSequenceResponse" in r.text:
+                output.add_finding(
+                    phase="soap",
+                    title="WS-ReliableMessaging Supported",
+                    severity="INFO",
+                    url=sep,
+                    detail=(
+                        "The SOAP endpoint supports WS-ReliableMessaging and created a message "
+                        "sequence in response to a CreateSequence request. WS-RM sequence management "
+                        "introduces additional attack surface: sequence ID prediction, message replay "
+                        "within sequences, and sequence hijacking."
+                    ),
+                    evidence=f"CreateSequence → HTTP {r.status_code}; {r.text[:300]}",
+                    remediation=(
+                        "Ensure sequence identifiers are cryptographically random. "
+                        "Enforce message ordering and reject duplicate sequence numbers. "
+                        "Set short sequence timeouts."
+                    ),
+                    extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SC-23"},
+                )
+                con.log(f"[soap] WS-ReliableMessaging confirmed at {sep}", "SUCCESS")
+                break
+        except Exception:
+            pass
+
+    # 10. WS-Trust / WS-SecureConversation detection (Gap 6)
+    con.status("soap", "running", "WS-Trust / WS-SecureConversation detection")
+    _wst_envelope = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" '
+        'xmlns:wst="http://docs.oasis-open.org/ws-sx/ws-trust/200512">'
+        '<soapenv:Header/>'
+        '<soapenv:Body>'
+        '<wst:RequestSecurityToken>'
+        '<wst:RequestType>http://docs.oasis-open.org/ws-sx/ws-trust/200512/Issue</wst:RequestType>'
+        '<wst:TokenType>http://docs.oasis-open.org/ws-sx/ws-secureconversation/200512/sct</wst:TokenType>'
+        '</wst:RequestSecurityToken>'
+        '</soapenv:Body></soapenv:Envelope>'
+    )
+    for sep in _soap_endpoints[:2]:
+        _check_pause()
+        if _shutdown_requested:
+            break
+        try:
+            r = sess.post(
+                sep,
+                data=_wst_envelope.encode("utf-8"),
+                headers={"Content-Type": "text/xml; charset=UTF-8",
+                         "SOAPAction": '"http://docs.oasis-open.org/ws-sx/ws-trust/200512/RST/Issue"'},
+                timeout=timeout,
+                allow_redirects=False,
+            )
+            if r is None:
+                continue
+            _rb = r.text[:1000]
+            if "RequestSecurityTokenResponse" in _rb or "SecurityContextToken" in _rb:
+                _unauth = r.status_code == 200 and "SecurityContextToken" in _rb
+                output.add_finding(
+                    phase="soap",
+                    title=("Authentication Bypass: WS-SecureConversation Token Issued Without Authentication"
+                           if _unauth else "WS-Trust / WS-SecureConversation Supported"),
+                    severity="HIGH" if _unauth else "INFO",
+                    url=sep,
+                    detail=(
+                        ("The SOAP endpoint issued a WS-SecureConversation Security Context Token "
+                         "without requiring authentication. An attacker can obtain a valid session "
+                         "token and use it to call protected operations."
+                         if _unauth else
+                         "The SOAP endpoint supports WS-Trust/WS-SecureConversation token negotiation. "
+                         "This indicates a token-based security model that should be tested for "
+                         "token theft, replay, and weak SCT generation.")
+                    ),
+                    evidence=f"RST/Issue → HTTP {r.status_code}; {_rb[:300]}",
+                    remediation=(
+                        "Require valid credentials before issuing Security Context Tokens. "
+                        "Set short SCT lifetimes. Use strong random SCT identifiers."
+                    ),
+                    extra={"owasp": "API2:2023 Broken Authentication", "nist": "IA-3"},
+                )
+                con.log(f"[soap] WS-Trust {'bypass' if _unauth else 'supported'} at {sep}", "SUCCESS")
+                break
+            elif re.search(r'authenti|credential|unauthorized|denied|wsse.*required', _rb, re.I):
+                output.add_finding(
+                    phase="soap",
+                    title="WS-Trust / WS-SecureConversation Supported",
+                    severity="INFO",
+                    url=sep,
+                    detail=(
+                        "The SOAP endpoint supports WS-Trust token negotiation but requires "
+                        "authentication. The fault response references authentication requirements, "
+                        "confirming WS-SecureConversation is configured."
+                    ),
+                    evidence=f"RST/Issue → HTTP {r.status_code}; {_rb[:300]}",
+                    remediation="Verify SCT lifetime, entropy, and replay protections.",
+                    extra={"owasp": "API2:2023 Broken Authentication", "nist": "IA-3"},
+                )
+                con.log(f"[soap] WS-Trust supported (auth required) at {sep}", "INFO")
+                break
+        except Exception:
+            pass
+
+    # 11. XML Entity / DTD detection — SAFE, no DoS (Gap 7)
+    con.status("soap", "running", "XML entity / DTD detection (safe)")
+    _xxe_tests = [
+        (
+            "internal_entity",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE test [<!ENTITY siphonprobe "SIPHON_ENTITY_EXPANDED">]>'
+            '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+            '<soapenv:Header/>'
+            '<soapenv:Body><req xmlns="urn:test"><param>&siphonprobe;</param></req></soapenv:Body>'
+            '</soapenv:Envelope>',
+        ),
+        (
+            "external_entity_file",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE test [<!ENTITY xxe SYSTEM "file:///etc/hostname">]>'
+            '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+            '<soapenv:Header/>'
+            '<soapenv:Body><req xmlns="urn:test"><param>&xxe;</param></req></soapenv:Body>'
+            '</soapenv:Envelope>',
+        ),
+        (
+            "external_entity_ssrf",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE test [<!ENTITY xxe SYSTEM "http://169.254.169.254/latest/meta-data/">]>'
+            '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+            '<soapenv:Header/>'
+            '<soapenv:Body><req xmlns="urn:test"><param>&xxe;</param></req></soapenv:Body>'
+            '</soapenv:Envelope>',
+        ),
+        (
+            "parameter_entity",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE test [<!ENTITY % siphon SYSTEM "http://localhost:1/siphon_xxe_probe">%siphon;]>'
+            '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+            '<soapenv:Header/>'
+            '<soapenv:Body><req xmlns="urn:test"><param>siphon_pe_test</param></req></soapenv:Body>'
+            '</soapenv:Envelope>',
+        ),
+    ]
+    _xxe_found = False
+    for sep in _soap_endpoints[:2]:
+        _check_pause()
+        if _shutdown_requested or _xxe_found:
+            break
+        for _xxe_name, _xxe_payload in _xxe_tests:
+            _check_pause()
+            if _shutdown_requested or _xxe_found:
+                break
+            try:
+                r = sess.post(
+                    sep,
+                    data=_xxe_payload.encode("utf-8"),
+                    headers={"Content-Type": "text/xml; charset=UTF-8", "SOAPAction": '""'},
+                    timeout=min(timeout, 8),
+                    allow_redirects=False,
+                )
+                if r is None:
+                    continue
+                _rb = r.text[:2000]
+                _rblo = _rb.lower()
+                # Check if DTD was rejected (safe — no finding)
+                if re.search(r'dtd.*(?:prohibited|not allowed|forbidden)|'
+                             r'DOCTYPE.*(?:not allowed|prohibited)', _rb, re.I):
+                    con.log(f"[soap] DTD rejected at {sep} ({_xxe_name}) — parser hardened", "INFO")
+                    break  # all tests will fail on this endpoint
+                if _xxe_name == "internal_entity" and "SIPHON_ENTITY_EXPANDED" in _rb:
+                    _xxe_found = True
+                    output.add_finding(
+                        phase="soap",
+                        title="XML Parser Misconfiguration: DTD Processing Enabled (Internal Entity Expansion)",
+                        severity="HIGH",
+                        url=sep,
+                        detail=(
+                            "The SOAP endpoint's XML parser processes DTD declarations and expands "
+                            "internal entities. A single-entity canary string was expanded in the "
+                            "response, confirming the parser will process entity definitions. "
+                            "This is a prerequisite for XML bomb (billion laughs) attacks and XXE "
+                            "(XML External Entity) exploitation. WCF's default XmlDictionaryReader "
+                            "rejects DTDs — this indicates explicit misconfiguration."
+                        ),
+                        evidence=f"Internal entity '&siphonprobe;' expanded to 'SIPHON_ENTITY_EXPANDED' in response",
+                        remediation=(
+                            "Disable DTD processing in the XML parser. For WCF: use XmlDictionaryReader "
+                            "(default) or set DtdProcessing.Prohibit. For .NET: set XmlReaderSettings."
+                            "DtdProcessing = DtdProcessing.Prohibit."
+                        ),
+                        extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-10",
+                               "cves": "CVE-2014-3566"},
+                    )
+                    con.log(f"[soap] XXE: internal entity expanded at {sep}", "SUCCESS")
+                elif _xxe_name == "external_entity_file":
+                    if r.status_code == 200 and not re.search(r'Fault|error|exception', _rblo):
+                        _xxe_found = True
+                        output.add_finding(
+                            phase="soap",
+                            title="XML External Entity Injection: Local File Read (XXE)",
+                            severity="HIGH",
+                            url=sep,
+                            detail=(
+                                "The SOAP endpoint's XML parser resolved an external entity "
+                                "referencing file:///etc/hostname. The response may contain the "
+                                "file contents, confirming classic XXE with local file disclosure."
+                            ),
+                            evidence=f"file:///etc/hostname entity → HTTP {r.status_code}; {_rb[:300]}",
+                            remediation=(
+                                "Disable external entity resolution. Set DtdProcessing.Prohibit "
+                                "and XmlResolver = null in .NET XML parser settings."
+                            ),
+                            extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-10"},
+                        )
+                        con.log(f"[soap] XXE: file entity processed at {sep}", "SUCCESS")
+                elif _xxe_name == "external_entity_ssrf":
+                    if "meta-data" in _rblo or "ami-" in _rblo or "instance-id" in _rblo:
+                        _xxe_found = True
+                        output.add_finding(
+                            phase="soap",
+                            title="XML External Entity Injection: SSRF via XXE",
+                            severity="CRITICAL",
+                            url=sep,
+                            detail=(
+                                "The SOAP endpoint resolved an external entity pointing to the "
+                                "cloud metadata service (169.254.169.254) and returned metadata "
+                                "content. This is a confirmed SSRF via XXE, allowing access to "
+                                "internal services and cloud instance credentials."
+                            ),
+                            evidence=f"SSRF entity → HTTP {r.status_code}; {_rb[:300]}",
+                            remediation=(
+                                "Disable DTD processing and external entity resolution. "
+                                "Block outbound connections to metadata endpoints at the network level."
+                            ),
+                            extra={"owasp": "API7:2023 Server Side Request Forgery", "nist": "SI-10"},
+                        )
+                        con.log(f"[soap] XXE: SSRF via cloud metadata at {sep}", "SUCCESS")
+                elif _xxe_name == "parameter_entity":
+                    if re.search(r'connect|refused|timeout|localhost.*1\b|siphon_xxe_probe', _rblo):
+                        _xxe_found = True
+                        output.add_finding(
+                            phase="soap",
+                            title="XML Parser Misconfiguration: Parameter Entity Processing Enabled (Blind XXE)",
+                            severity="HIGH",
+                            url=sep,
+                            detail=(
+                                "The SOAP endpoint's XML parser attempted to resolve a parameter "
+                                "entity pointing to localhost:1. The error response indicates the "
+                                "parser tried to connect, confirming parameter entity processing "
+                                "is enabled. This is a prerequisite for blind XXE data exfiltration "
+                                "via out-of-band channels."
+                            ),
+                            evidence=f"Parameter entity → HTTP {r.status_code}; {_rb[:300]}",
+                            remediation=(
+                                "Disable DTD processing and all entity resolution in the XML parser."
+                            ),
+                            extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-10"},
+                        )
+                        con.log(f"[soap] XXE: parameter entity resolved at {sep}", "SUCCESS")
+            except Exception:
+                pass
+
+    # 12. Operation-aware injection (Gap 8) — uses real WSDL envelopes
+    if _has_wsdl_inventory:
+        con.status("soap", "running", "Operation-aware injection testing")
+        _inject_payloads = [
+            ("xml",   "siphon_xml_inject",
+             re.compile(r'siphon_xml_inject', re.I)),
+            ("sql",   "' OR '1'='1' --",
+             re.compile(r'sql.*error|ORA-\d|SQLSTATE|syntax.*error|quoted string not properly terminated', re.I)),
+            ("xpath", "' or '1'='1",
+             re.compile(r'xpath|XPathException|expression.*error', re.I)),
+            ("cmd",   "; echo siphon_cmd_test",
+             re.compile(r'siphon_cmd_test', re.I)),
+        ]
+        _inject_found = set()
+        for _sop in _soap_inv[:10]:
+            _check_pause()
+            if _shutdown_requested:
+                break
+            _sop_name = _sop.get("operation_id", "unknown")
+            _sop_action = _sop.get("soap_action", "")
+            _sop_envelope = _sop.get("soap_envelope", "")
+            _sop_path = _sop.get("path", "/")
+            _sop_sv = _sop.get("soap_version", "1.1")
+            _sop_url = root + _sop_path if not _sop_path.startswith("http") else _sop_path
+            _sop_fields = _sop.get("body_fields", [])
+            if not _sop_envelope or not _sop_fields:
+                continue
+            if _sop_sv == "1.2":
+                _ih = {"Content-Type": f'application/soap+xml; charset=UTF-8; action="{_sop_action}"'}
+            else:
+                _ih = {"Content-Type": "text/xml; charset=UTF-8", "SOAPAction": f'"{_sop_action}"'}
+            for _itype, _ipayload, _isig in _inject_payloads:
+                _ikey = f"{_sop_name}:{_itype}"
+                if _ikey in _inject_found:
+                    continue
+                _env = _sop_envelope
+                _target_field = _sop_fields[0]
+                if _itype == "xml":
+                    _real_payload = f"</tns:{_target_field}><injected>siphon_xml_inject</injected><tns:{_target_field}>"
+                else:
+                    _real_payload = _ipayload
+                _env = _env.replace(">?<", f">{_real_payload}<", 1)
+                # Fill remaining placeholders
+                while ">?<" in _env:
+                    _env = _env.replace(">?<", ">test<", 1)
+                try:
+                    r = sess.post(_sop_url, data=_env.encode("utf-8"),
+                                  headers=_ih, timeout=timeout, allow_redirects=False)
+                    if r is not None and r.status_code in (200, 500):
+                        _rb = r.text[:1000]
+                        if _isig.search(_rb) or _SOAP_ERR_DISCLOSURE_RE.search(_rb):
+                            _inject_found.add(_ikey)
+                            _titles = {
+                                "xml": "SOAP XML Injection",
+                                "sql": "SOAP SQL Injection",
+                                "xpath": "SOAP XPath Injection",
+                                "cmd": "SOAP Command Injection",
+                            }
+                            output.add_finding(
+                                phase="soap",
+                                title=f"{_titles.get(_itype, 'SOAP Injection')}: {_sop_name}",
+                                severity="HIGH",
+                                url=_sop_url,
+                                detail=(
+                                    f"SOAP operation '{_sop_name}' is vulnerable to {_itype.upper()} injection. "
+                                    f"Injecting into field '{_target_field}' with payload {_real_payload[:60]!r} "
+                                    f"triggered a detectable response (HTTP {r.status_code})."
+                                ),
+                                evidence=(
+                                    f"Operation: {_sop_name}, Field: {_target_field}, "
+                                    f"Type: {_itype}, Payload: {_real_payload[:60]!r} → {_rb[:300]}"
+                                ),
+                                remediation=(
+                                    "Validate and sanitize all SOAP parameter values. "
+                                    "Use parameterized queries for SQL, compiled XPath for XPath, "
+                                    "and strict XSD validation for XML structure integrity."
+                                ),
+                                extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "SI-10"},
+                            )
+                            con.log(f"[soap] {_itype} injection in {_sop_name}.{_target_field}", "SUCCESS")
+                except Exception:
+                    pass
+    else:
+        # Fallback: generic injection when no WSDL inventory (existing test 4 preserved)
+        pass  # already handled above in test 4
+
+    # 13. Non-HTTP binding detection (Gap 9)
+    _nhb = []
+    if _has_wsdl_inventory and _soap_inv:
+        _nhb = _soap_inv[0].get("non_http_bindings", [])
+    if _nhb:
+        _nhb_summary = "; ".join(f"{b.get('transport', 'unknown')}: {b.get('address', b.get('binding_name', ''))}"
+                                 for b in _nhb)
+        output.add_finding(
+            phase="soap",
+            title="Non-HTTP WCF Bindings Detected",
+            severity="INFO",
+            url=base_url,
+            detail=(
+                f"The WSDL advertises {len(_nhb)} non-HTTP binding(s): {_nhb_summary}. "
+                "These bindings (net.tcp, net.pipe, net.msmq) expose additional attack surface "
+                "that cannot be tested via HTTP. They may use different authentication and "
+                "authorization models than the HTTP binding."
+            ),
+            evidence=f"Non-HTTP bindings: {_nhb_summary}",
+            remediation=(
+                "Restrict non-HTTP bindings to internal networks. "
+                "Ensure the same authentication and authorization policies apply "
+                "across all bindings. Disable unused bindings."
+            ),
+            extra={"owasp": "API8:2023 Security Misconfiguration", "nist": "CM-7"},
+        )
+        con.log(f"[soap] Non-HTTP bindings: {_nhb_summary}", "INFO")
+
+    # 14. Custom SOAP header validation (Gap 10)
+    if _has_wsdl_inventory:
+        con.status("soap", "running", "Custom SOAP header validation")
+        _hdr_ops_tested = 0
+        for _sop in _soap_inv[:20]:
+            _check_pause()
+            if _shutdown_requested:
+                break
+            _sop_name = _sop.get("operation_id", "unknown")
+            _req_hdrs = _sop.get("required_headers", [])
+            if not _req_hdrs:
+                continue
+            _sop_action = _sop.get("soap_action", "")
+            _sop_envelope = _sop.get("soap_envelope", "")
+            _sop_path = _sop.get("path", "/")
+            _sop_sv = _sop.get("soap_version", "1.1")
+            _sop_url = root + _sop_path if not _sop_path.startswith("http") else _sop_path
+            if not _sop_envelope:
+                continue
+            if _sop_sv == "1.2":
+                _ch = {"Content-Type": f'application/soap+xml; charset=UTF-8; action="{_sop_action}"'}
+            else:
+                _ch = {"Content-Type": "text/xml; charset=UTF-8", "SOAPAction": f'"{_sop_action}"'}
+            # Send without the required custom headers
+            try:
+                r = sess.post(_sop_url, data=_sop_envelope.encode("utf-8"),
+                              headers=_ch, timeout=timeout, allow_redirects=False)
+                if r is not None and r.status_code == 200:
+                    _rb = r.text[:500]
+                    if not re.search(r'<(?:soap(?:env)?:)?Fault|header.*missing|header.*required', _rb, re.I):
+                        _hdr_names = ", ".join(h.get("part", h.get("message", "?")) for h in _req_hdrs)
+                        output.add_finding(
+                            phase="soap",
+                            title=f"Custom SOAP Header Validation Not Enforced: {_sop_name}",
+                            severity="MEDIUM",
+                            url=_sop_url,
+                            detail=(
+                                f"SOAP operation '{_sop_name}' defines required custom SOAP headers "
+                                f"({_hdr_names}) in its WSDL binding, but accepted a request without "
+                                "them. Missing header enforcement may allow bypassing routing, "
+                                "correlation, or authorization checks."
+                            ),
+                            evidence=f"Required headers: {_hdr_names}; sent without → HTTP {r.status_code}",
+                            remediation=(
+                                "Enforce all WSDL-defined custom SOAP headers server-side. "
+                                "Reject requests missing required headers with a clear SOAP fault."
+                            ),
+                            extra={"owasp": "API2:2023 Broken Authentication", "nist": "AC-3"},
+                        )
+                        con.log(f"[soap] Custom header bypass: {_sop_name} ({_hdr_names})", "SUCCESS")
+                        _hdr_ops_tested += 1
+            except Exception:
+                pass
+            if _hdr_ops_tested >= 5:
+                break
 
     con.status("soap", "done", "SOAP testing complete")
 
