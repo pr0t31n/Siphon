@@ -1579,21 +1579,27 @@ class OutputManager:
         path = self.out_dir / filename
         if _ie:
             try:
+                _inv_base = getattr(self, "_api_base_url", "").rstrip("/")
                 _inv_rows = []
                 for _ep in inventory:
+                    _ep_url = _ep.get("url", "")
+                    if not _ep_url and _ep.get("path"):
+                        _ep_url = (_inv_base + "/" + _ep["path"].lstrip("/")) if _inv_base else _ep["path"]
                     _inv_rows.append({
-                        "url":           _ep.get("url", ""),
+                        "url":           _ep_url,
                         "method":        _ep.get("method", "GET"),
                         "status_code":   _ep.get("status_code"),
                         "content_type":  _ep.get("content_type", ""),
                         "auth_required": _ep.get("auth_required", False),
                         "parameters":    _ep.get("parameters", []),
-                        "source":        _ep.get("source", ""),
+                        "source":        _ep.get("source", "siphon"),
+                        "from_spec":     1 if _ep.get("is_soap") or _ep.get("from_spec") else 0,
+                        "target_url":    _inv_base,
                     })
                 if _inv_rows:
                     _ie.emit_intel("api_endpoint", _inv_rows, bulk=True)
-            except Exception:
-                pass
+            except Exception as _inv_exc:
+                con.err(f"save_inventory intel emit failed: {_inv_exc}")
         path.write_text(json.dumps(inventory, indent=2))
         return path
 
@@ -1609,12 +1615,13 @@ class OutputManager:
                     if isinstance(_ep_info, dict):
                         _from_spec = _ep_info.get("from_spec", False)
                         _is_rogue = _ep_info.get("rogue", False)
-                        _full_url = (_base + "/" + _ep_path.lstrip("/")) if _base else _ep_path
+                        _emit_path = _ep_path.replace("#", "/soap/") if "#" in _ep_path else _ep_path
+                        _full_url = (_base + "/" + _emit_path.lstrip("/")) if _base else _emit_path
                         for _meth, _meth_info in _ep_info.get("methods", {}).items():
                             _scodes = _meth_info.get("status_codes", [])
                             _map_rows.append({
                                 "url":           _full_url,
-                                "path":          _ep_path,
+                                "path":          _emit_path,
                                 "method":        _meth,
                                 "status_code":   int(_scodes[0]) if _scodes else None,
                                 "source":        _meth_info.get("source", "siphon"),
@@ -1626,8 +1633,8 @@ class OutputManager:
                             })
                 if _map_rows:
                     _ie.emit_intel("structure_url", _map_rows, bulk=True)
-            except Exception:
-                pass
+            except Exception as _map_exc:
+                con.err(f"save_api_map intel emit failed: {_map_exc}")
         path.write_text(json.dumps(api_map, indent=2))
         return path
 
@@ -4268,9 +4275,10 @@ def build_api_map(
                 "summary":      ep.get("summary", ""),
             })
             # Create a virtual sub-path so each operation appears distinctly
-            # in structure views: path#OperationName
+            # in structure views: path/soap/OperationName (not #fragment —
+            # urlparse strips fragments, breaking DB queries)
             if op_name:
-                _vpath = f"{path}#{op_name}"
+                _vpath = f"{path.rstrip('/')}/soap/{op_name}"
                 map_data[_vpath] = {
                     "from_spec":    True,
                     "rogue":        False,
@@ -5773,6 +5781,22 @@ def phase_discovery(settings: dict, sess: requests.Session,
                 if _desc_eps:
                     spec_was_provided = True
                     _wsdl_probed = True
+                    _desc_ev_dir = output.out_dir / "discovery"
+                    _desc_ev_dir.mkdir(parents=True, exist_ok=True)
+                    _desc_ev_host = urlparse(_desc_url).hostname or "unknown"
+                    _desc_ev_file = _desc_ev_dir / f"{_desc_fmt}_descriptor_{_desc_ev_host}.xml"
+                    _desc_ev_file.write_text(_desc_resp.text, encoding="utf-8")
+                    _desc_ev_log = _desc_ev_dir / f"{_desc_fmt}_descriptor_{_desc_ev_host}.xml.log"
+                    _desc_ev_log.write_text(
+                        f"# Tool: siphon-discovery\n"
+                        f"# URL: {_desc_url}\n"
+                        f"# HTTP Status: {_desc_resp.status_code}\n"
+                        f"# Content-Type: {_desc_ct}\n"
+                        f"# Response Size: {len(_desc_resp.text)} bytes\n"
+                        f"# Endpoints Parsed: {len(_desc_eps)}\n"
+                        f"# Format: {_desc_fmt.upper()}\n",
+                        encoding="utf-8")
+                    _desc_ev_rel = str(_desc_ev_file.relative_to(output.out_dir))
                     for _ep in _desc_eps:
                         _spec_path_set.add((_ep.get("path", "/")).rstrip("/") or "/")
                     inventory.extend(_desc_eps)
@@ -5790,6 +5814,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                             "Exposed descriptors reveal full API structure."
                         ),
                         evidence=f"HTTP 200; format={_desc_fmt}; endpoints={len(_desc_eps)}",
+                        output_file=_desc_ev_rel,
                         remediation=(
                             "Restrict descriptor access to authorized clients only. "
                             "Disable WSDL/WADL publication in production."
@@ -5819,6 +5844,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                             f"Operations: {len(_desc_eps)}; "
                             f"Service URL: {_desc_eps[0].get('path', '/') if _desc_eps else 'unknown'}"
                         ),
+                        output_file=_desc_ev_rel,
                         remediation="N/A — informational.",
                     )
                     if "tempuri.org" in _desc_full or ".svc" in _desc_url:
@@ -5840,6 +5866,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                                 f"tempuri.org: {'yes' if 'tempuri.org' in _desc_full else 'no'}; "
                                 f".svc: {'yes' if '.svc' in _desc_url else 'no'}"
                             ),
+                            output_file=_desc_ev_rel,
                             remediation="N/A — informational.",
                         )
                     if "wss-wssecurity" in _desc_full.lower() or "securitypolicy" in _desc_full.lower():
@@ -5866,6 +5893,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                                 f"Detected: {'; '.join(_sp_details) if _sp_details else 'policy present'}."
                             ),
                             evidence=f"Policy details: {'; '.join(_sp_details)}",
+                            output_file=_desc_ev_rel,
                             remediation="N/A — informational.",
                         )
                     if "BasicHttpBinding" in _desc_full or "BasicHttpsBinding" in _desc_full:
@@ -5882,6 +5910,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                                 "document/literal encoding."
                             ),
                             evidence=f"Binding: {_binding_name}",
+                            output_file=_desc_ev_rel,
                             remediation=(
                                 "Ensure BasicHttpsBinding is used (not BasicHttpBinding) "
                                 "to enforce transport-level encryption."
@@ -5909,6 +5938,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                                 f"Operations with schemas: "
                                 f"{sum(1 for ep in _desc_eps if ep.get('body_fields'))}"
                             ),
+                            output_file=_desc_ev_rel,
                             remediation="N/A — informational.",
                         )
 
@@ -5942,23 +5972,27 @@ def phase_discovery(settings: dict, sess: requests.Session,
                             # Extract SOAP operations as endpoints intel —
                             # use path#OperationName so each appears distinctly
                             _soap_ep_rows = []
+                            _desc_base = urlparse(_desc_url)
+                            _desc_origin = f"{_desc_base.scheme}://{_desc_base.netloc}"
                             for _sep in _desc_eps:
                                 _op_id = _sep.get("operation_id", "")
                                 _ep_path = _sep.get("path", "/")
+                                _soap_virt = f"{_ep_path.rstrip('/')}/soap/{_op_id}" if _op_id else _ep_path
                                 _soap_ep_rows.append({
-                                    "url":           f"{_ep_path}#{_op_id}" if _op_id else _ep_path,
+                                    "url":           f"{_desc_origin}{_soap_virt}",
                                     "method":        "POST",
                                     "content_type":  "text/xml",
                                     "auth_required": _sep.get("auth_required", False),
                                     "parameters":    _sep.get("body_fields", []),
                                     "source":        f"WSDL:{_op_id}",
-                                    "soap_action":   _sep.get("soap_action", ""),
+                                    "from_spec":     1,
+                                    "target_url":    _desc_origin,
                                 })
                             _ie.emit_intel("software", _tech_items, bulk=True)
                             if _soap_ep_rows:
                                 _ie.emit_intel("api_endpoint", _soap_ep_rows, bulk=True)
-                        except Exception:
-                            pass
+                        except Exception as _tech_exc:
+                            con.err(f"WSDL tech/endpoint intel emit failed: {_tech_exc}")
                     break
 
     # ------------------------------------------------------------------ #
