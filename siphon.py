@@ -12628,6 +12628,8 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
     _TS_SKIP_IDS = frozenset({
         "overall_grade", "cert_revocation", "security_headers", "TLS1_2",
         "engine_problem", "scanProblem",
+        "cert_trust_wildcard", "OCSP_stapling", "cert_chain_of_trust",
+        "cert_certificatePolicies_EV", "cert_keyUsage", "cert_signatureAlgorithm",
     })
     _RE_TS_SUBJECT = re.compile(r"subject\s*[:/]\s*(.+)", re.I)
     _RE_TS_ISSUER  = re.compile(r"issuer\s*[:/]\s*(.+)", re.I)
@@ -12796,16 +12798,7 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                         _tsf_finding_lo = _tsf_finding.lower()
                         _tsf_cve_inline = ",".join(re.findall(r'CVE-\d{4}-\d+', _tsf_finding))
                         if _tsf_id in _TESTSSL_PROTO_IDS:
-                            if any(kw in _tsf_finding_lo for kw in
-                                   ("not offered", "connect problem",
-                                    "couldn't open socket", "connect timeout")):
-                                continue
-                            _tsf_proto = _TESTSSL_PROTO_IDS[_tsf_id]
-                            _tsf_title = f"Deprecated Protocol Enabled: {_tsf_proto}"
-                            if "SSLv2" in _tsf_proto:   _tsf_risk = "HIGH"
-                            elif "SSLv3" in _tsf_proto:  _tsf_risk = "MEDIUM"
-                            else:                        _tsf_risk = "LOW"
-                            _tsf_cve = _TESTSSL_CVES_JSON.get(_tsf_id, "")
+                            continue  # sslscan already covers deprecated protocols with richer detail
                         else:
                             _tsf_cve = _TESTSSL_CVES_JSON.get(_tsf_id, "")
                             if _tsf_cve_inline:
@@ -12876,6 +12869,17 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                                 if "offered" in _tsf_finding_lo and "not" not in _tsf_finding_lo: continue
                                 _tsf_title = "SSL/TLS Vulnerability: TLS_FALLBACK_SCSV Not Supported"
                                 _tsf_risk  = "LOW"
+                            elif _tsf_id in ("BEAST", "BEAST_CBC_TLS1"):
+                                if "not vulnerable" in _tsf_finding_lo: continue
+                                continue  # covered by sslscan "Deprecated Protocol Enabled: TLSv1.0 (BEAST)"
+                            elif _tsf_id == "BREACH":
+                                if "not vulnerable" in _tsf_finding_lo: continue
+                                _tsf_title = "SSL/TLS Vulnerability: BREACH"
+                                _tsf_risk  = "MEDIUM" if "vulnerable" in _tsf_finding_lo else "INFO"
+                            elif _tsf_id == "LUCKY13":
+                                if "not vulnerable" in _tsf_finding_lo: continue
+                                _tsf_title = "SSL/TLS Vulnerability: LUCKY13"
+                                _tsf_risk  = "MEDIUM" if "vulnerable" in _tsf_finding_lo else "INFO"
                             else:
                                 _tsf_title = f"TLS Finding: {_tsf_id}"
                         output.add_finding(
