@@ -6272,11 +6272,12 @@ def phase_discovery(settings: dict, sess: requests.Session,
             "summary": "Base API endpoint",
         }]
 
-    # Deduplicate inventory by (method, path)
+    # Deduplicate inventory by (method, path, operation_id)
     _seen_ep: set = set()
     deduped: list = []
     for ep in inventory:
-        k = (ep.get("method", "GET"), ep.get("path", "/"))
+        k = (ep.get("method", "GET"), ep.get("path", "/"),
+             ep.get("operation_id") or "")
         if k not in _seen_ep:
             _seen_ep.add(k)
             deduped.append(ep)
