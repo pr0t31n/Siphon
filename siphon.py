@@ -12279,6 +12279,9 @@ def phase_soap(settings: dict, sess: requests.Session,
         ("/trace.axd",             "ASP.NET Trace Endpoint", "trace", "MEDIUM"),
     ]
     _wcf_meta_seen = set()
+    _wcf_ev_dir = output.out_dir / "soap" / "wcf_metadata"
+    _wcf_ev_dir.mkdir(parents=True, exist_ok=True)
+    _wcf_ev_idx = 0
     for _mp_path, _mp_title, _mp_type, _mp_risk in _wcf_meta_probes:
         _check_pause()
         if _shutdown_requested:
@@ -12302,6 +12305,20 @@ def phase_soap(settings: dict, sess: requests.Session,
             elif _mp_type == "trace" and ("Application Trace" in _mp_body or "Request Details" in _mp_body):
                 _is_relevant = True
             if _is_relevant:
+                _wcf_ev_idx += 1
+                _wcf_ev_host = urlparse(_mp_url).hostname or "unknown"
+                _wcf_ev_file = _wcf_ev_dir / f"wcf_{_mp_type}_{_wcf_ev_idx}_{_wcf_ev_host}.xml"
+                _wcf_ev_file.write_text(_mp_r.text, encoding="utf-8")
+                _wcf_ev_log = _wcf_ev_dir / f"wcf_{_mp_type}_{_wcf_ev_idx}_{_wcf_ev_host}.xml.log"
+                _wcf_ev_log.write_text(
+                    f"# Tool: siphon-soap\n"
+                    f"# URL: {_mp_url}\n"
+                    f"# HTTP Status: {_mp_r.status_code}\n"
+                    f"# Content-Type: {_mp_r.headers.get('Content-Type', '')}\n"
+                    f"# Response Size: {len(_mp_r.text)} bytes\n"
+                    f"# Type: {_mp_type}\n",
+                    encoding="utf-8")
+                _wcf_ev_rel = str(_wcf_ev_file.relative_to(output.out_dir))
                 output.add_finding(
                     phase="soap",
                     title=f"WCF Metadata Exposed: {_mp_title}",
@@ -12313,6 +12330,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                         "details that aid targeted exploitation."
                     ),
                     evidence=f"HTTP {_mp_r.status_code}; body[:300]: {_mp_body[:300]}",
+                    output_file=_wcf_ev_rel,
                     remediation=(
                         "Disable metadata endpoints in production. Set "
                         "<serviceMetadata httpGetEnabled=\"false\"/> in web.config. "
@@ -14910,7 +14928,8 @@ def main() -> None:
                 _disc = _run_phase_ret("discovery", phase_discovery, _ctx_s, sess, output)
                 if _disc:
                     for _ep in _disc:
-                        _ek = (_ep.get("method"), _ep.get("path"))
+                        _ek = (_ep.get("method"), _ep.get("path"),
+                               _ep.get("operation_id") or "")
                         if _ek not in _inv_seen:
                             _inv_seen.add(_ek)
                             api_inventory.append(_ep)
