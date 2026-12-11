@@ -5915,7 +5915,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                              f"{len(_desc_eps)} operations/endpoints")
                     output.add_finding(
                         phase="discovery",
-                        title="Sensitive File Exposed: API Descriptor Exposed",
+                        title="Sensitive File Exposed: API Specification Exposed",
                         severity="MEDIUM" if _desc_fmt == "wsdl" else "LOW",
                         url=_desc_url,
                         detail=(
@@ -6011,7 +6011,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                         _binding_name = "BasicHttpsBinding" if "BasicHttpsBinding" in _desc_full else "BasicHttpBinding"
                         output.add_finding(
                             phase="discovery",
-                            title=f"Discovery: WCF {_binding_name} Detected",
+                            title="Discovery: WCF Detected",
                             severity="INFO",
                             url=_desc_url,
                             detail=(
@@ -8241,7 +8241,7 @@ def phase_injection(settings: dict, sess: requests.Session,
                     _rq, _rp = _save_http_evidence(output, "injection", f"sqli_{param}", resp, endpoint_url=url, method=method)
                     output.add_finding(
                         phase="injection",
-                        title="SQL Injection (Error-Based)",
+                        title="Injection: SQL Injection (Error-Based)",
                         severity="CRITICAL",
                         url=url,
                         detail="User-controlled input is incorporated into SQL queries without parameterisation, allowing an attacker to read, modify, or delete database contents.",
@@ -9710,7 +9710,7 @@ def phase_rate_limiting(settings: dict, sess: requests.Session,
         if ep_statuses and 429 not in ep_statuses:
             output.add_finding(
                 phase="rate_limiting",
-                title=f"Missing Rate Limit on Sensitive Endpoint: {ep['path']}",
+                title="Authentication: Missing Rate Limit on Sensitive Endpoint",
                 severity="HIGH",
                 url=ep_url,
                 detail=(
@@ -12365,7 +12365,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                 _wcf_ev_rel = str(_wcf_ev_file.relative_to(output.out_dir))
                 output.add_finding(
                     phase="soap",
-                    title=f"WCF Metadata Exposed: {_mp_title}",
+                    title="Discovery: WCF Metadata Exposed",
                     severity=_mp_risk,
                     url=_mp_url,
                     detail=(
@@ -12755,7 +12755,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                         _xxe_found = True
                         output.add_finding(
                             phase="soap",
-                            title="XML External Entity Injection: Local File Read (XXE)",
+                            title="Injection: XML External Entity (XXE) Injection",
                             severity="HIGH",
                             url=sep,
                             detail=(
@@ -12776,7 +12776,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                         _xxe_found = True
                         output.add_finding(
                             phase="soap",
-                            title="XML External Entity Injection: SSRF via XXE",
+                            title="Injection: XML External Entity (XXE) Injection",
                             severity="CRITICAL",
                             url=sep,
                             detail=(
@@ -14074,10 +14074,7 @@ def phase_access_matrix(
                     if _ok(ep_access.get(low_role)):
                         output.add_finding(
                             phase="access_matrix",
-                            title=(
-                                f"BFLA: Role '{low_role}' Can Access "
-                                f"Admin Endpoint {ep['method']} {ep['path']}"
-                            ),
+                            title="Broken Access Control: BFLA — Admin Endpoint Accessible",
                             severity="HIGH",
                             url=ep["url"],
                             detail=(
@@ -14494,7 +14491,7 @@ def _strip_scheme(url_or_ip):
         if proc.returncode == 0 and svcs:
             output.add_finding(
                 phase="protocols",
-                title="gRPC: Server Reflection Exposed",
+                title="gRPC: gRPC Server Reflection Exposed",
                 severity="LOW", url=f"grpc://{hostport}",
                 detail=f"The gRPC server has reflection enabled ({mode}) and enumerated "
                        f"{len(svcs)} service(s). Reflection discloses the full service/method API "
@@ -14506,7 +14503,7 @@ def _strip_scheme(url_or_ip):
             if mode == "plaintext":
                 output.add_finding(
                     phase="protocols",
-                    title="gRPC: Insecure Transport (No TLS)",
+                    title="gRPC: Insecure gRPC Transport (Plaintext / No TLS)",
                     severity="MEDIUM", url=f"grpc://{hostport}",
                     detail="The gRPC endpoint accepted a plaintext (non-TLS) connection, exposing "
                            "RPC traffic (including credentials) to interception.",
