@@ -6222,8 +6222,8 @@ def phase_discovery(settings: dict, sess: requests.Session,
                               timeout=timeout)
         root_404 = root_resp and root_resp.status_code == 404
         if root_404 or not root_resp:
-            con.info("Root returned %s — probing common API base paths",
-                     root_resp.status_code if root_resp else "no response")
+            con.info(f"Root returned {root_resp.status_code if root_resp else 'no response'}"
+                     " — probing common API base paths")
             _discovered_bases: list[dict] = []
             for bp in _API_BASE_PATHS:
                 bp_url = target_root + bp
@@ -6244,8 +6244,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
                     best = _discovered_bases[0]
                 paths_str = ", ".join(
                     f"{d['path']} ({d['status']})" for d in _discovered_bases[:5])
-                con.info("Found %d active API base path(s): %s",
-                         len(_discovered_bases), paths_str)
+                con.info(f"Found {len(_discovered_bases)} active API base path(s): {paths_str}")
                 for db in _discovered_bases:
                     inventory.append({
                         "method": "GET",
