@@ -1311,6 +1311,9 @@ class OutputManager:
         _phase_cat = category or self._PHASE_CATEGORY.get(phase, "")
         if _phase_cat and ":" not in title and "Timed Out" not in title:
             title = f"{_phase_cat}: {title}"
+        # Category rule: stored category is the text before the first colon of the
+        # final title (single chokepoint) so category == title prefix always.
+        _stored_cat = title.split(":", 1)[0].strip() if ":" in title else _phase_cat
 
         # Fracture-compatible entry written to findings.json for Crucible
         fr_entry = {
@@ -1343,7 +1346,7 @@ class OutputManager:
             "is_rogue_endpoint": _is_rogue,
             "owasp_api":         _owasp_api_short,
             "confidence":        confidence,
-            "category":          _phase_cat,
+            "category":          _stored_cat,
         }
 
         # Native Siphon entry kept in self.findings for supplementary reports
@@ -5247,7 +5250,7 @@ def _emit_discovery_finding(output: OutputManager, source: str,
     consumer receives the same __CRUCIBLE_FINDING__ envelope."""
     output.add_finding(
         phase="discovery",
-        title=f"API Discovery: Endpoint Discovered ({source})",
+        title="Discovery: API Endpoint Discovered",
         severity="INFO",
         url=url,
         detail=detail,
@@ -5805,7 +5808,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
             )
             output.add_finding(
                 phase="discovery",
-                title="AI/ML API Endpoints in Specification",
+                title="Discovery: AI/ML API Endpoints in Specification",
                 severity="INFO",
                 url=base_url,
                 detail=(
@@ -6176,7 +6179,7 @@ def phase_discovery(settings: dict, sess: requests.Session,
             _paths_str = ", ".join(_sp)
             output.add_finding(
                 phase="discovery",
-                title=f"AI/ML API Service Detected: {_sn}",
+                title="Discovery: AI/ML API Service Detected",
                 severity="INFO",
                 url=target_root + _sp[0],
                 detail=(
@@ -6954,7 +6957,7 @@ def phase_recon(settings: dict, sess: requests.Session,
     if _recon_wc is not None:
         output.add_finding(
             phase="recon",
-            title=f"API Reconnaissance: Wildcard (*) Detected",
+            title="Discovery: Wildcard (*) Detected",
             severity="INFO",
             url=base_url,
             detail=(
@@ -9044,7 +9047,7 @@ def phase_auth_bypass(settings: dict, sess: requests.Session,
                 _conf = "Firm" if (_confirmed or _has_pii or _has_user) else "Tentative"
                 output.add_finding(
                     phase="auth_bypass",
-                    title=f"Authentication: Missing Authentication Enforcement ({_label})",
+                    title="Authentication: Missing Authentication Enforcement",
                     severity=_sev,
                     url=url,
                     detail=(f"Endpoint {ep['method']} {ep['path']} returned 200 without "
@@ -9922,7 +9925,7 @@ def phase_mass_assignment(settings: dict, sess: requests.Session,
                             if priv_keys & flat_keys:
                                 output.add_finding(
                                     phase="mass_assignment",
-                                    title=f"Broken Access Control: Mass Assignment — {attack_label.title()} Accepted",
+                                    title="Broken Access Control: Mass Assignment Vulnerability",
                                     severity="HIGH",
                                     url=url,
                                     detail=(
@@ -11862,7 +11865,7 @@ def phase_verb_tampering(settings: dict, sess: requests.Session,
                         sev = "HIGH" if r.status_code in (200, 201, 204) else "MEDIUM"
                         output.add_finding(
                             phase="verb_tampering",
-                            title=f"Input Validation: HTTP Method Override Accepted — {override_method} via {override_hdr}",
+                            title="Web Misconfiguration: HTTP Method Override Accepted",
                             severity=sev,
                             url=ep_url,
                             detail=(
@@ -12048,7 +12051,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                     if _SOAP_ERR_DISCLOSURE_RE.search(_rb):
                         output.add_finding(
                             phase="soap",
-                            title=f"SOAP Operation Error Disclosure: {_sop_name}",
+                            title="Information Disclosure: SOAP Verbose Fault / Error Disclosure",
                             severity="MEDIUM",
                             url=_sop_url,
                             detail=(
@@ -12064,7 +12067,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                         con.log(f"[soap] Operation {_sop_name} returned 200 (possibly accessible)", "INFO")
                         output.add_finding(
                             phase="soap",
-                            title=f"SOAP Operation Accessible Without Authentication: {_sop_name}",
+                            title="Authentication: SOAP Operation Accessible Without Authentication",
                             severity="MEDIUM",
                             url=_sop_url,
                             detail=(
@@ -12443,7 +12446,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                         _fuzz_err_found.add(_sop_name)
                         output.add_finding(
                             phase="soap",
-                            title=f"Data Contract Error Disclosure: {_sop_name}",
+                            title="Information Disclosure: SOAP Verbose Fault / Error Disclosure",
                             severity="MEDIUM",
                             url=_sop_url,
                             detail=(
@@ -12871,15 +12874,15 @@ def phase_soap(settings: dict, sess: requests.Session,
                         if _isig.search(_rb) or _SOAP_ERR_DISCLOSURE_RE.search(_rb):
                             _inject_found.add(_ikey)
                             _titles = {
-                                "xml": "SOAP XML Injection",
-                                "sql": "SOAP SQL Injection",
-                                "xpath": "SOAP XPath Injection",
-                                "cmd": "SOAP Command Injection",
+                                "xml": "Injection: SOAP XML Injection",
+                                "sql": "Injection: SOAP SQL Injection",
+                                "xpath": "Injection: SOAP XPath Injection",
+                                "cmd": "Injection: SOAP Command Injection",
                             }
                             output.add_finding(
                                 phase="soap",
-                                title=f"{_titles.get(_itype, 'SOAP Injection')}: {_sop_name}",
-                                severity="HIGH",
+                                title=_titles.get(_itype, "Injection: SOAP Injection"),
+                                severity=("CRITICAL" if _itype == "cmd" else "HIGH"),
                                 url=_sop_url,
                                 detail=(
                                     f"SOAP operation '{_sop_name}' is vulnerable to {_itype.upper()} injection. "
@@ -12965,7 +12968,7 @@ def phase_soap(settings: dict, sess: requests.Session,
                         _hdr_names = ", ".join(h.get("part", h.get("message", "?")) for h in _req_hdrs)
                         output.add_finding(
                             phase="soap",
-                            title=f"Custom SOAP Header Validation Not Enforced: {_sop_name}",
+                            title="Web Misconfiguration: Custom SOAP Header Validation Not Enforced",
                             severity="MEDIUM",
                             url=_sop_url,
                             detail=(
@@ -13301,7 +13304,7 @@ def phase_sensitive_files(settings: dict, sess: requests.Session,
                 continue
             output.add_finding(
                 phase="sensitive_files",
-                title=f"Sensitive File Exposed: {fpath}",
+                title="Sensitive File Exposed: Sensitive File Accessible",
                 severity=severity,
                 url=base_url + fpath,
                 detail=desc + f" ({base_url + fpath} returned HTTP 200).",
@@ -13344,10 +13347,10 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
 
     # Titles use "Category: Finding" format matching Fracture/Scattershot3 convention.
     _TLS_VULN_PATTERNS = {
-        "Deprecated Protocol Enabled: SSLv2 (DROWN)":             (re.compile(r'SSLv2\s+enabled|Accepted\s+SSLv2', re.I),           "CRITICAL"),
-        "Deprecated Protocol Enabled: SSLv3 (POODLE)":            (re.compile(r'SSLv3\s+enabled|Accepted\s+SSLv3', re.I),           "HIGH"),
-        "Deprecated Protocol Enabled: TLSv1.0 (BEAST)":           (re.compile(r'TLSv1\.0\s+enabled|Accepted\s+TLSv1\.0\b', re.I),  "MEDIUM"),
-        "Deprecated Protocol Enabled: TLSv1.1":                   (re.compile(r'TLSv1\.1\s+enabled|Accepted\s+TLSv1\.1', re.I),    "LOW"),
+        "Insecure Protocol Detected: SSLv2 Enabled":             (re.compile(r'SSLv2\s+enabled|Accepted\s+SSLv2', re.I),           "CRITICAL"),
+        "Insecure Protocol Detected: SSLv3 Enabled":            (re.compile(r'SSLv3\s+enabled|Accepted\s+SSLv3', re.I),           "HIGH"),
+        "Insecure Protocol Detected: TLS 1.0 Enabled":           (re.compile(r'TLSv1\.0\s+enabled|Accepted\s+TLSv1\.0\b', re.I),  "MEDIUM"),
+        "Insecure Protocol Detected: TLS 1.1 Enabled":                   (re.compile(r'TLSv1\.1\s+enabled|Accepted\s+TLSv1\.1', re.I),    "MEDIUM"),
         "Weak Cipher Identified: RC4 (CVE-2013-2566)":            (re.compile(r'\bRC4\b', re.I),                                    "HIGH"),
         "Weak Cipher Identified: NULL":                            (re.compile(r'NULL\s+Cipher|NULL-', re.I),                        "CRITICAL"),
         "Weak Cipher Identified: EXPORT (FREAK / LOGJAM)":        (re.compile(r'\bEXPORT\b', re.I),                                 "HIGH"),
@@ -13708,7 +13711,7 @@ def phase_tls(settings: dict, output: OutputManager) -> None:
                                 _tsf_risk  = "LOW"
                             elif _tsf_id in ("BEAST", "BEAST_CBC_TLS1"):
                                 if "not vulnerable" in _tsf_finding_lo: continue
-                                continue  # covered by sslscan "Deprecated Protocol Enabled: TLSv1.0 (BEAST)"
+                                continue  # covered by sslscan "Insecure Protocol Detected: TLS 1.0 Enabled"
                             elif _tsf_id == "BREACH":
                                 if "not vulnerable" in _tsf_finding_lo: continue
                                 _tsf_title = "SSL/TLS Vulnerability: BREACH"
@@ -14044,7 +14047,7 @@ def phase_access_matrix(
         if _ok(unauth_st) and any_authed and ep["method"].upper() not in _skip_methods:
             output.add_finding(
                 phase="access_matrix",
-                title=f"Authentication: Unauthenticated Access to {ep['method']} {ep['path']}",
+                title="Unauthenticated Access: Unauthenticated Access to Endpoint",
                 severity="MEDIUM",
                 url=ep["url"],
                 detail=(
@@ -14397,7 +14400,7 @@ def _ws_checks(inventory, root, output, timeout) -> None:
         if ws_url.startswith("ws://"):
             output.add_finding(
                 phase="protocols",
-                title="WebSocket: Insecure WebSocket Transport (Unencrypted ws://)",
+                title="WebSocket: Insecure WebSocket Transport (Unencrypted)",
                 severity="MEDIUM", url=ws_url,
                 detail="The WebSocket endpoint is served over unencrypted ws://, exposing "
                        "messages (including any auth tokens) to network interception.",

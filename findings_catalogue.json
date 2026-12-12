@@ -1,5 +1,5 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "tool": "siphon",
   "generated": "(complete: upgraded existing + scaffolded missing)",
   "total": 182,
@@ -60,7 +60,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://github.com/maurosoria/dirsearch"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-002",
@@ -116,7 +117,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://github.com/epi052/feroxbuster"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-003",
@@ -172,7 +174,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://github.com/ffuf/ffuf"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-004",
@@ -228,7 +231,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://github.com/assetnote/kiterunner"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-005",
@@ -284,7 +288,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/01-Information_Gathering/09-Fingerprint_Web_Application"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-006",
@@ -341,7 +346,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://www.zaproxy.org/docs/alerts/90005/"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-007",
@@ -397,7 +403,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-008",
@@ -453,7 +460,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/04-Testing_for_HTTP_Parameter_Pollution"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-009",
@@ -509,7 +517,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-010",
@@ -563,7 +572,8 @@
       "_x_exploitdb": [],
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-011",
@@ -617,7 +627,8 @@
       "_x_exploitdb": [],
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-012",
@@ -675,7 +686,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://graphql.org/learn/subscriptions/",
         "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-013",
@@ -738,7 +750,8 @@
         "https://portswigger.net/web-security/jwt/algorithm-confusion",
         "https://datatracker.ietf.org/doc/html/rfc7515#section-4.1.2",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "JWT"
     },
     {
       "id": "SI-014",
@@ -796,7 +809,8 @@
         "https://datatracker.ietf.org/doc/html/rfc7519#section-4.1.6",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "JWT"
     },
     {
       "id": "SI-015",
@@ -953,7 +967,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/",
         "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-017",
@@ -2097,7 +2112,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/",
         "https://swagger.io/docs/specification/about/",
         "https://portswigger.net/web-security/api-testing"
-      ]
+      ],
+      "category": "Sensitive File Exposed"
     },
     {
       "id": "SI-031",
@@ -2727,7 +2743,8 @@
         "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After",
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/",
         "https://www.rfc-editor.org/rfc/rfc6585#section-4"
-      ]
+      ],
+      "category": "Missing Security Header"
     },
     {
       "id": "SI-040",
@@ -2785,7 +2802,8 @@
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/11-Client-Side_Testing/04-Testing_for_Client-Side_URL_Redirect",
         "https://portswigger.net/web-security/request-smuggling",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-041",
@@ -2843,7 +2861,8 @@
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/15-Testing_for_HTTP_Splitting_Smuggling",
         "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-042",
@@ -2901,7 +2920,8 @@
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
         "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-043",
@@ -3017,7 +3037,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
         "https://www.apollographql.com/docs/apollo-server/data/errors/",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "GraphQL"
     },
     {
       "id": "SI-045",
@@ -3073,7 +3094,8 @@
       "_x_references": [
         "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/"
-      ]
+      ],
+      "category": "GraphQL"
     },
     {
       "id": "SI-046",
@@ -3129,7 +3151,8 @@
       "_x_references": [
         "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/"
-      ]
+      ],
+      "category": "GraphQL"
     },
     {
       "id": "SI-047",
@@ -3187,7 +3210,8 @@
         "https://portswigger.net/web-security/csrf/bypassing-samesite-restrictions",
         "https://owasp.org/www-community/attacks/JSONP_Hijacking",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-048",
@@ -3245,7 +3269,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/",
         "https://portswigger.net/web-security/api-testing/lab-exploiting-mass-assignment-vulnerability"
-      ]
+      ],
+      "category": "Broken Access Control"
     },
     {
       "id": "SI-049",
@@ -3304,7 +3329,8 @@
         "https://portswigger.net/web-security/ssrf",
         "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-050",
@@ -3362,7 +3388,8 @@
         "https://portswigger.net/web-security/jwt/algorithm-confusion",
         "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "JWT"
     },
     {
       "id": "SI-051",
@@ -3420,7 +3447,8 @@
         "https://portswigger.net/web-security/cors",
         "https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Permissive Security Header"
     },
     {
       "id": "SI-052",
@@ -3540,7 +3568,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/",
         "https://portswigger.net/web-security/information-disclosure",
         "https://docs.spring.io/spring-boot/docs/current/reference/html/actuator.html#actuator.endpoints"
-      ]
+      ],
+      "category": "Debug Endpoint Exposed"
     },
     {
       "id": "SI-054",
@@ -3598,7 +3627,8 @@
         "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Server-Timing",
         "https://portswigger.net/web-security/authentication/password-based/lab-username-enumeration-via-response-timing",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-055",
@@ -3655,7 +3685,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/",
         "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-056",
@@ -3712,7 +3743,8 @@
       "_x_references": [
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Web Misconfiguration"
     },
     {
       "id": "SI-057",
@@ -3770,7 +3802,8 @@
         "https://owasp.org/www-community/attacks/CSV_Injection",
         "https://cheatsheetseries.owasp.org/cheatsheets/CSV_Injection_Prevention_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-058",
@@ -3826,7 +3859,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/10-Business_Logic_Testing/05-Test_Number_of_Times_a_Function_Can_Be_Used_Limits"
-      ]
+      ],
+      "category": "Business Logic"
     },
     {
       "id": "SI-059",
@@ -3942,7 +3976,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/",
         "https://portswigger.net/web-security/access-control/idor"
-      ]
+      ],
+      "category": "Enumeration"
     },
     {
       "id": "SI-061",
@@ -4000,7 +4035,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/",
         "https://portswigger.net/web-security/access-control",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Broken Access Control"
     },
     {
       "id": "SI-062",
@@ -4057,7 +4093,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/",
         "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-063",
@@ -4172,7 +4209,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/",
         "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-065",
@@ -4228,7 +4266,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://portswigger.net/web-security/authentication"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-066",
@@ -4313,7 +4352,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-067",
@@ -4369,7 +4409,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Unauthenticated Access"
     },
     {
       "id": "SI-068",
@@ -4427,7 +4468,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/",
         "https://portswigger.net/web-security/authentication/password-based",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-069",
@@ -4596,7 +4638,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
         "https://nvd.nist.gov/vuln/detail/CVE-2015-9235",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "JWT"
     },
     {
       "id": "SI-071",
@@ -4655,7 +4698,8 @@
         "https://portswigger.net/web-security/jwt/lab-jwt-authentication-bypass-via-kid-header-path-traversal",
         "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-072",
@@ -4714,7 +4758,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://portswigger.net/web-security/jwt"
-      ]
+      ],
+      "category": "Session"
     },
     {
       "id": "SI-073",
@@ -4772,7 +4817,8 @@
         "https://portswigger.net/web-security/cors",
         "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#cross-origin-resource-sharing",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Permissive Security Header"
     },
     {
       "id": "SI-074",
@@ -5065,11 +5111,12 @@
       "_x_references": [
         "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/"
-      ]
+      ],
+      "category": "GraphQL"
     },
     {
       "id": "SI-078",
-      "title": "Injection: SOAP Injection — Parameter Reflected or Error Triggered",
+      "title": "Injection: SOAP Injection",
       "aliases": [],
       "source_tools": [
         "siphon",
@@ -5123,7 +5170,8 @@
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
         "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-079",
@@ -5184,7 +5232,8 @@
         "https://portswigger.net/web-security/ssrf",
         "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-080",
@@ -5240,7 +5289,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/10-Business_Logic_Testing/06-Testing_for_the_Circumvention_of_Work_Flows"
-      ]
+      ],
+      "category": "Business Logic"
     },
     {
       "id": "SI-081",
@@ -5298,7 +5348,8 @@
         "https://portswigger.net/web-security/race-conditions",
         "https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Business Logic"
     },
     {
       "id": "SI-082",
@@ -5354,7 +5405,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Business Logic"
     },
     {
       "id": "SI-083",
@@ -5411,7 +5463,8 @@
       "_x_references": [
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-084",
@@ -5469,7 +5522,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/",
         "https://portswigger.net/web-security/access-control",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Broken Access Control"
     },
     {
       "id": "SI-085",
@@ -5527,7 +5581,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/",
         "https://portswigger.net/web-security/access-control/idor",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Broken Access Control"
     },
     {
       "id": "SI-086",
@@ -5646,7 +5701,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
         "https://cwe.mitre.org/data/definitions/1392.html"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-087",
@@ -5705,7 +5761,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://portswigger.net/web-security/authentication",
         "https://cwe.mitre.org/data/definitions/843.html"
-      ]
+      ],
+      "category": "Authentication Bypass"
     },
     {
       "id": "SI-088",
@@ -5951,7 +6008,8 @@
         "https://portswigger.net/web-security/sql-injection",
         "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/05-Testing_for_SQL_Injection"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-090",
@@ -6316,7 +6374,8 @@
         "https://portswigger.net/web-security/nosql-injection",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/05.6-Testing_for_NoSQL_Injection",
         "https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-093",
@@ -6437,7 +6496,8 @@
         "https://portswigger.net/web-security/os-command-injection",
         "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/12-Testing_for_Command_Injection"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-094",
@@ -6669,7 +6729,8 @@
         "https://portswigger.net/web-security/file-path-traversal",
         "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/15-Testing_for_HTTP_Splitting_Smuggling"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-096",
@@ -6776,7 +6837,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/06-Testing_for_LDAP_Injection",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-097",
@@ -6840,7 +6902,8 @@
         "https://auth0.com/blog/critical-vulnerabilities-in-json-web-token-libraries/",
         "https://nvd.nist.gov/vuln/detail/CVE-2016-10555",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "JWT"
     },
     {
       "id": "SI-098",
@@ -6904,7 +6967,8 @@
         "https://nvd.nist.gov/vuln/detail/CVE-2018-0114",
         "https://datatracker.ietf.org/doc/html/rfc7515#section-4.1.2",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-099",
@@ -6962,7 +7026,8 @@
         "https://portswigger.net/web-security/jwt/lab-jwt-authentication-bypass-via-sql-injection",
         "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-100",
@@ -7026,7 +7091,8 @@
         "https://nvd.nist.gov/vuln/detail/CVE-2018-1000531",
         "https://github.com/lmammino/jwt-cracker",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/"
-      ]
+      ],
+      "category": "JWT"
     },
     {
       "id": "SI-101",
@@ -7084,7 +7150,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
         "https://portswigger.net/web-security/graphql",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
-      ]
+      ],
+      "category": "GraphQL"
     },
     {
       "id": "SI-102",
@@ -7178,7 +7245,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/",
         "https://www.w3.org/TR/ws-addr-core/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-103",
@@ -7289,7 +7357,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
         "https://cwe.mitre.org/data/definitions/287.html"
-      ]
+      ],
+      "category": "Authentication Bypass"
     },
     {
       "id": "SI-104",
@@ -7386,7 +7455,8 @@
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/01-Information_Gathering/02-Fingerprint_Web_Server",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/",
         "https://cwe.mitre.org/data/definitions/538.html"
-      ]
+      ],
+      "category": "Enumeration"
     },
     {
       "id": "SI-105",
@@ -7483,7 +7553,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/",
         "https://owasp.org/API-Security/editions/2023/en/0xa10-unsafe-consumption-of-apis/"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-106",
@@ -7543,7 +7614,8 @@
         "https://portswigger.net/web-security/dom-based/open-redirection",
         "https://owasp.org/API-Security/editions/2023/en/0xa10-unsafe-consumption-of-apis/",
         "https://cwe.mitre.org/data/definitions/601.html"
-      ]
+      ],
+      "category": "Web Vulnerability"
     },
     {
       "id": "SI-107",
@@ -7638,7 +7710,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html",
         "https://owasp.org/API-Security/editions/2023/en/0xa10-unsafe-consumption-of-apis/",
         "https://cwe.mitre.org/data/definitions/502.html"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-108",
@@ -7742,11 +7815,12 @@
         "https://github.com/lmammino/jwt-cracker",
         "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
         "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-109",
-      "title": "Sensitive File Exposed: Sensitive File Exposed",
+      "title": "Sensitive File Exposed: Sensitive File Accessible",
       "aliases": [
         "Archive File Exposed",
         "Sensitive File Exposed",
@@ -7956,7 +8030,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
         "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
         "https://cwe.mitre.org/data/definitions/611.html"
-      ]
+      ],
+      "category": "Injection"
     },
     {
       "id": "SI-111",
@@ -8189,7 +8264,8 @@
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
         "https://portswigger.net/web-security/authentication",
         "https://cwe.mitre.org/data/definitions/306.html"
-      ]
+      ],
+      "category": "Unauthenticated Access"
     },
     {
       "id": "SI-114",
@@ -8275,7 +8351,8 @@
         "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/",
         "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
         "https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-115",
@@ -8335,131 +8412,12 @@
         "https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS",
         "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/",
         "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#cross-origin-resource-sharing"
-      ]
-    },
-    {
-      "id": "SI-116",
-      "title": "Web Misconfiguration: HTTP Method Override Accepted — {override_method} via {override_hdr}",
-      "aliases": [],
-      "source_tools": [
-        "siphon",
-        "arbiter_master"
       ],
-      "risk": "MEDIUM",
-      "cwe": [],
-      "cve_examples": [],
-      "cvss_v3_base": null,
-      "cvss_vector": "",
-      "nessus_plugin_ids": [],
-      "qualys_qids": [],
-      "owasp_web": "",
-      "owasp_api": "",
-      "nist_csf2": [],
-      "nist_800_53": [],
-      "nist_800_171": [],
-      "pci_dss_4": [],
-      "iso_27001": [],
-      "iso_27002": [],
-      "soc2": [],
-      "hitrust": [],
-      "gdpr": [],
-      "mitre_attack": [],
-      "searchsploit_terms": [],
-      "metasploit_modules": [],
-      "kev": false,
-      "remediation_brief": "Review and harden configuration per security best practices and CIS benchmarks. Disable unnecessary features and apply least functionality.",
-      "remediation_component": "",
-      "remediation_category": "Configuration",
-      "remediation_effort": "",
-      "validation_tools": [],
-      "description": "siphon detected: HTTP Method Override Accepted — <value> via <value>. This finding indicates a security concern that requires review.",
-      "impact": "An attacker could potentially exploit this weakness to gain partial access, disclose sensitive information, or degrade the security posture of the affected system. Security misconfigurations expose unnecessary attack surface or weaken defensive controls.",
-      "_scaffold_from": "siphon.py:7417",
-      "_template": true
-    },
-    {
-      "id": "SI-117",
-      "title": "Broken Access Control: Mass Assignment — {attack_label.title()} Accepted",
-      "aliases": [],
-      "source_tools": [
-        "siphon",
-        "arbiter_master"
-      ],
-      "risk": "HIGH",
-      "cwe": [],
-      "cve_examples": [],
-      "cvss_v3_base": null,
-      "cvss_vector": "",
-      "nessus_plugin_ids": [],
-      "qualys_qids": [],
-      "owasp_web": "",
-      "owasp_api": "",
-      "nist_csf2": [],
-      "nist_800_53": [],
-      "nist_800_171": [],
-      "pci_dss_4": [],
-      "iso_27001": [],
-      "iso_27002": [],
-      "soc2": [],
-      "hitrust": [],
-      "gdpr": [],
-      "mitre_attack": [],
-      "searchsploit_terms": [],
-      "metasploit_modules": [],
-      "kev": false,
-      "remediation_brief": "Implement least privilege. Review and restrict permissions to only what is required. Remove unnecessary privileges and enforce separation of duties.",
-      "remediation_component": "",
-      "remediation_category": "Access Control",
-      "remediation_effort": "",
-      "validation_tools": [],
-      "description": "siphon detected: Mass Assignment — <value> Accepted. This finding indicates a security concern that requires review.",
-      "impact": "An attacker could leverage this to gain significant unauthorized access, escalate privileges, or exfiltrate sensitive data from affected systems. Improper access controls may allow privilege escalation or unauthorized resource access.",
-      "_scaffold_from": "siphon.py:6011",
-      "_template": true
-    },
-    {
-      "id": "SI-118",
-      "title": "Sensitive File Exposed: {fpath}",
-      "aliases": [],
-      "source_tools": [
-        "siphon"
-      ],
-      "risk": "MEDIUM",
-      "cwe": [],
-      "cve_examples": [],
-      "cvss_v3_base": null,
-      "cvss_vector": "",
-      "nessus_plugin_ids": [],
-      "qualys_qids": [],
-      "owasp_web": "",
-      "owasp_api": "",
-      "nist_csf2": [],
-      "nist_800_53": [],
-      "nist_800_171": [],
-      "pci_dss_4": [],
-      "iso_27001": [],
-      "iso_27002": [],
-      "soc2": [],
-      "hitrust": [],
-      "gdpr": [],
-      "mitre_attack": [],
-      "searchsploit_terms": [],
-      "metasploit_modules": [],
-      "kev": false,
-      "remediation_brief": "Remove or restrict access to sensitive information. Disable verbose errors, directory listings, and unnecessary headers.",
-      "remediation_component": "",
-      "remediation_category": "Information Disclosure",
-      "remediation_effort": "",
-      "validation_tools": [],
-      "description": "siphon detected: <value>. This finding indicates a security concern that requires review.",
-      "impact": "An attacker could potentially exploit this weakness to gain partial access, disclose sensitive information, or degrade the security posture of the affected system. Exposed information aids attacker reconnaissance and reveals sensitive system details.",
-      "_scaffold_from": "siphon.py:8032",
-      "_template": true,
-      "category": "Sensitive File Exposed"
+      "category": "Discovery"
     },
     {
       "id": "SI-119",
-      "title": "Discovery: Wildcard (*) Detected: {base_url}",
+      "title": "Discovery: Wildcard (*) Detected",
       "aliases": [],
       "source_tools": [
         "siphon",
@@ -8496,7 +8454,7 @@
       "impact": "This finding provides informational context about the environment useful for security assessment and hardening. Improper access controls may allow privilege escalation or unauthorized resource access.",
       "_scaffold_from": "siphon.py:4363",
       "_template": true,
-      "category": "Wildcard (*) Detected"
+      "category": "Discovery"
     },
     {
       "id": "SI-120",
@@ -8862,7 +8820,8 @@
       "description": "siphon detected: JWT Algorithm Confusion Attack (RS256 → HS256). This finding indicates a security concern that requires review.",
       "impact": "An attacker could exploit this to gain full system compromise, execute arbitrary code, or obtain complete unauthorized access to sensitive data and systems.",
       "_scaffold_from": "siphon.py:7338",
-      "_template": false
+      "_template": false,
+      "category": "JWT"
     },
     {
       "id": "SI-124",
@@ -9775,7 +9734,8 @@
       "description": "siphon detected: Unsafe Consumption — Open Redirect to External URL. This finding indicates a security concern that requires review.",
       "impact": "An attacker could leverage this to gain significant unauthorized access, escalate privileges, or exfiltrate sensitive data from affected systems. Input validation failures may allow injection attacks, data manipulation, or unauthorized code execution.",
       "_scaffold_from": "siphon.py:8316",
-      "_template": false
+      "_template": false,
+      "category": "Web Vulnerability"
     },
     {
       "id": "SI-132",
@@ -9867,7 +9827,8 @@
       "description": "siphon detected: Unsafe Consumption — Serialization Markers in API Response. This finding indicates a security concern that requires review.",
       "impact": "An attacker could leverage this to gain significant unauthorized access, escalate privileges, or exfiltrate sensitive data from affected systems. Input validation failures may allow injection attacks, data manipulation, or unauthorized code execution.",
       "_scaffold_from": "siphon.py:8351",
-      "_template": false
+      "_template": false,
+      "category": "Injection"
     },
     {
       "id": "SI-133",
@@ -10190,7 +10151,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "API Misconfiguration"
     },
     {
       "id": "SI-136",
@@ -10243,7 +10205,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "Input Validation"
     },
     {
       "id": "SI-137",
@@ -10297,7 +10260,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "Input Validation"
     },
     {
       "id": "SI-138",
@@ -10403,7 +10367,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "Misconfigured Security Header"
     },
     {
       "id": "SI-140",
@@ -10456,11 +10421,12 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "Input Validation"
     },
     {
       "id": "SI-141",
-      "title": "WebSocket: Insecure WebSocket Transport (Unencrypted ws://)",
+      "title": "WebSocket: Insecure WebSocket Transport (Unencrypted)",
       "aliases": [],
       "source_tools": [
         "siphon",
@@ -10510,7 +10476,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "WebSocket"
     },
     {
       "id": "SI-142",
@@ -10565,7 +10532,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "WebSocket"
     },
     {
       "id": "SI-143",
@@ -10619,7 +10587,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "Unauthenticated Access"
     },
     {
       "id": "SI-144",
@@ -10673,7 +10642,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "Web Misconfiguration"
     },
     {
       "id": "SI-145",
@@ -10727,7 +10697,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "gRPC"
     },
     {
       "id": "SI-146",
@@ -10781,7 +10752,8 @@
       "_x_remediation": "",
       "_x_metasploit": [],
       "_x_exploitdb": [],
-      "_x_references": []
+      "_x_references": [],
+      "category": "gRPC"
     },
     {
       "id": "SI-147",
@@ -10891,7 +10863,8 @@
       "remediation_component": "Authentication",
       "remediation_category": "Access Control",
       "remediation_effort": "Moderate",
-      "validation_tools": []
+      "validation_tools": [],
+      "category": "Enumeration"
     },
     {
       "id": "SI-149",
@@ -10943,7 +10916,8 @@
       "remediation_component": "Application",
       "remediation_category": "Input Validation",
       "remediation_effort": "Moderate",
-      "validation_tools": []
+      "validation_tools": [],
+      "category": "Input Validation"
     },
     {
       "id": "SI-150",
@@ -11058,7 +11032,8 @@
       "remediation_component": "Authentication",
       "remediation_category": "Access Control",
       "remediation_effort": "Moderate",
-      "validation_tools": []
+      "validation_tools": [],
+      "category": "JWT"
     },
     {
       "id": "SI-152",
@@ -11105,7 +11080,8 @@
       "remediation_component": "Authentication",
       "remediation_category": "Access Control",
       "remediation_effort": "Easy",
-      "validation_tools": []
+      "validation_tools": [],
+      "category": "Session"
     },
     {
       "id": "SI-153",
@@ -11159,7 +11135,8 @@
       "remediation_component": "Authentication",
       "remediation_category": "Access Control",
       "remediation_effort": "Easy",
-      "validation_tools": []
+      "validation_tools": [],
+      "category": "Session"
     },
     {
       "id": "SI-154",
@@ -11210,7 +11187,8 @@
       "remediation_component": "Application",
       "remediation_category": "Configuration",
       "remediation_effort": "Easy",
-      "validation_tools": []
+      "validation_tools": [],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-155",
@@ -11275,7 +11253,8 @@
       "validation_tools": [
         "jwt.io",
         "burpsuite"
-      ]
+      ],
+      "category": "JWT"
     },
     {
       "id": "SI-156",
@@ -11334,7 +11313,8 @@
       "validation_tools": [
         "burpsuite",
         "zap"
-      ]
+      ],
+      "category": "Information Disclosure"
     },
     {
       "id": "SI-157",
@@ -11444,7 +11424,8 @@
       "validation_tools": [
         "burpsuite",
         "zap"
-      ]
+      ],
+      "category": "Session"
     },
     {
       "id": "SI-159",
@@ -11495,7 +11476,8 @@
       "validation_tools": [
         "burpsuite",
         "curl"
-      ]
+      ],
+      "category": "Permissive Security Header"
     },
     {
       "id": "SI-160",
@@ -11541,7 +11523,8 @@
       "validation_tools": [
         "graphql-cop",
         "clairvoyance"
-      ]
+      ],
+      "category": "GraphQL"
     },
     {
       "id": "SI-161",
@@ -11587,7 +11570,8 @@
       "validation_tools": [
         "graphql-cop",
         "burpsuite"
-      ]
+      ],
+      "category": "GraphQL"
     },
     {
       "id": "SI-162",
@@ -11633,7 +11617,8 @@
       "validation_tools": [
         "graphql-cop",
         "burpsuite"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-163",
@@ -11728,7 +11713,8 @@
       "validation_tools": [
         "curl",
         "nuclei"
-      ]
+      ],
+      "category": "Sensitive File Exposed"
     },
     {
       "id": "SI-165",
@@ -11773,7 +11759,8 @@
       "remediation_effort": "Easy",
       "validation_tools": [
         "curl"
-      ]
+      ],
+      "category": "Authentication"
     },
     {
       "id": "SI-166",
@@ -11819,7 +11806,8 @@
       "validation_tools": [
         "burpsuite",
         "curl"
-      ]
+      ],
+      "category": "Web Misconfiguration"
     },
     {
       "id": "SI-167",
@@ -11876,7 +11864,8 @@
         "katana",
         "burpsuite",
         "curl"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-170",
@@ -11936,7 +11925,7 @@
     },
     {
       "id": "SI-171",
-      "title": "AI/ML API Service Detected: {service_name}",
+      "title": "Discovery: AI/ML API Service Detected",
       "aliases": [
         "AI API Endpoint Discovery",
         "LLM API Service Detected",
@@ -11998,11 +11987,11 @@
         "nuclei",
         "garak"
       ],
-      "category": "AI/ML API Service Detected"
+      "category": "Discovery"
     },
     {
       "id": "SI-172",
-      "title": "AI/ML API Endpoints in Specification",
+      "title": "Discovery: AI/ML API Endpoints in Specification",
       "aliases": [
         "AI Endpoints in OpenAPI Spec",
         "ML Inference Endpoints in API Spec"
@@ -12051,7 +12040,8 @@
       "remediation_effort": "Moderate",
       "validation_tools": [
         "pain"
-      ]
+      ],
+      "category": "Discovery"
     },
     {
       "id": "SI-173",
@@ -12082,13 +12072,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Restrict exposure of service technology details where feasible; keep the WCF/.NET stack patched.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "A Windows Communication Foundation (WCF) / .NET service endpoint was detected during discovery; the WCF binding in use is recorded in the finding detail.",
-      "impact": ""
+      "impact": "Reveals the service technology stack, aiding targeted attacks against known WCF/.NET weaknesses.",
+      "category": "Discovery"
     },
     {
       "id": "SI-174",
@@ -12119,13 +12110,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Disable metadata/WSDL/MEX publishing in production or restrict it to trusted networks.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "A WCF / ASP.NET metadata endpoint (e.g. ?wsdl, mex, or a help page) is publicly accessible, disclosing the service contract and available operations.",
-      "impact": ""
+      "impact": "Exposes the full service contract and operations, lowering the effort to discover and abuse endpoints.",
+      "category": "Discovery"
     },
     {
       "id": "SI-175",
@@ -12156,13 +12148,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "No action for detection itself; ensure the SOAP service enforces auth, input validation and schema checks.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "A SOAP API endpoint was detected (WSDL / SOAP envelope), identifying the service for further API testing.",
-      "impact": ""
+      "impact": "Identifies the SOAP attack surface for injection, auth and schema testing.",
+      "category": "Discovery"
     },
     {
       "id": "SI-176",
@@ -12193,13 +12186,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Keep the WCF/.NET runtime patched; limit unnecessary service exposure.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "A WCF / .NET service endpoint was detected during discovery.",
-      "impact": ""
+      "impact": "Identifies the service technology for targeted testing.",
+      "category": "Discovery"
     },
     {
       "id": "SI-177",
@@ -12230,13 +12224,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Ensure WS-Security policies are enforced server-side, not merely advertised.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "The service advertises a WS-Security policy, indicating message-level security requirements.",
-      "impact": ""
+      "impact": "Reveals message-level security expectations, informing auth/signing bypass attempts.",
+      "category": "Discovery"
     },
     {
       "id": "SI-178",
@@ -12267,13 +12262,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Restrict public access to XSD/type metadata where not required.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "XML Schema (XSD) type definitions referenced by the service were resolved, mapping the service data model.",
-      "impact": ""
+      "impact": "Discloses the service data model, aiding crafted-input and injection testing.",
+      "category": "Discovery"
     },
     {
       "id": "SI-179",
@@ -12304,13 +12300,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Enforce per-object authorization on every request; use unpredictable identifiers.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "Sequential or guessable object identifiers indicate Broken Object Level Authorization (BOLA) enumeration may be possible against the API.",
-      "impact": ""
+      "impact": "An attacker may access other users' objects by iterating identifiers (BOLA/IDOR), breaching confidentiality.",
+      "category": "Enumeration"
     },
     {
       "id": "SI-180",
@@ -12341,13 +12338,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Do not expose WSDL publicly in production; restrict to trusted consumers.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "A WSDL service definition is publicly exposed, disclosing the full operation and message surface of the SOAP service.",
-      "impact": ""
+      "impact": "Discloses the complete SOAP operation and message surface, easing enumeration and abuse.",
+      "category": "Enumeration"
     },
     {
       "id": "SI-181",
@@ -12378,13 +12376,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "No action required; informational.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "Informational record of the server's TLS certificate details (subject, issuer, validity window, SANs).",
-      "impact": ""
+      "impact": "Informational; records certificate details for the engagement.",
+      "category": "SSL/TLS Certificate"
     },
     {
       "id": "SI-182",
@@ -12415,13 +12414,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Enable TLS 1.3 alongside TLS 1.2; prefer AEAD cipher suites.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "The endpoint does not negotiate TLS 1.3; only older TLS versions are offered.",
-      "impact": ""
+      "impact": "Clients cannot use the strongest current TLS version, weakening the available cipher/handshake security.",
+      "category": "SSL/TLS Configuration"
     },
     {
       "id": "SI-183",
@@ -12452,13 +12452,14 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Disable inline DTD processing and entity expansion in the XML parser.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "The XML parser processes inline DTDs and expands internal entities, a prerequisite for XXE and entity-expansion attacks.",
-      "impact": ""
+      "impact": "Enables XXE and entity-expansion (billion-laughs) attacks leading to disclosure or denial of service.",
+      "category": "XML Parser Misconfiguration"
     },
     {
       "id": "SI-184",
@@ -12489,13 +12490,534 @@
       "searchsploit_terms": [],
       "metasploit_modules": [],
       "kev": false,
-      "remediation_brief": "",
+      "remediation_brief": "Disable parameter-entity and external-entity processing in the XML parser.",
       "remediation_component": "",
       "remediation_category": "",
       "remediation_effort": "",
       "validation_tools": [],
       "description": "The XML parser processes parameter entities, enabling blind / out-of-band XXE exploitation.",
-      "impact": ""
+      "impact": "Enables blind/out-of-band XXE, allowing data exfiltration and SSRF via the XML parser.",
+      "category": "XML Parser Misconfiguration"
+    },
+    {
+      "id": "SI-185",
+      "title": "Injection: SOAP SQL Injection",
+      "aliases": [],
+      "source_tools": [
+        "siphon",
+        "arbiter_master"
+      ],
+      "risk": "HIGH",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 7.2,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "A03:2021 Injection",
+      "owasp_api": "API8:2023 Security Misconfiguration",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Use parameterized queries / prepared statements; validate and type-check all SOAP parameter values.",
+      "remediation_component": "",
+      "remediation_category": "Input Validation",
+      "remediation_effort": "",
+      "validation_tools": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "description": "A SOAP operation parameter is vulnerable to SQL injection; crafted input alters the backend SQL query.",
+      "impact": "An attacker can read, modify or destroy database contents and may achieve authentication bypass or RCE via the database.",
+      "_x_severity": "HIGH",
+      "_x_category": "Injection",
+      "_x_nist": [
+        "SI-10",
+        "SI-15"
+      ],
+      "_x_cves": [],
+      "_x_cvss_score": 7.2,
+      "_x_remediation": "Validate and sanitize all SOAP parameter values before XML processing. Encode special XML characters (<, >, &, ', \") in user-supplied values. Use parameterized SOAP processing rather than string concatenation to construct SOAP messages. Disable external entity processing (XXE) in the XML parser. Validate incoming SOAP messages against a strict XSD schema.",
+      "_x_metasploit": [],
+      "_x_exploitdb": [],
+      "_x_references": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "category": "Injection"
+    },
+    {
+      "id": "SI-186",
+      "title": "Injection: SOAP XPath Injection",
+      "aliases": [],
+      "source_tools": [
+        "siphon",
+        "arbiter_master"
+      ],
+      "risk": "HIGH",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 7.2,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "A03:2021 Injection",
+      "owasp_api": "API8:2023 Security Misconfiguration",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Use parameterized/compiled XPath; validate and escape all SOAP parameter values.",
+      "remediation_component": "",
+      "remediation_category": "Input Validation",
+      "remediation_effort": "",
+      "validation_tools": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "description": "A SOAP operation parameter is vulnerable to XPath injection; crafted input alters the XPath query over backend XML.",
+      "impact": "An attacker can bypass authentication logic and extract arbitrary nodes from backend XML documents.",
+      "_x_severity": "HIGH",
+      "_x_category": "Injection",
+      "_x_nist": [
+        "SI-10",
+        "SI-15"
+      ],
+      "_x_cves": [],
+      "_x_cvss_score": 7.2,
+      "_x_remediation": "Validate and sanitize all SOAP parameter values before XML processing. Encode special XML characters (<, >, &, ', \") in user-supplied values. Use parameterized SOAP processing rather than string concatenation to construct SOAP messages. Disable external entity processing (XXE) in the XML parser. Validate incoming SOAP messages against a strict XSD schema.",
+      "_x_metasploit": [],
+      "_x_exploitdb": [],
+      "_x_references": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "category": "Injection"
+    },
+    {
+      "id": "SI-187",
+      "title": "Injection: SOAP XML Injection",
+      "aliases": [],
+      "source_tools": [
+        "siphon",
+        "arbiter_master"
+      ],
+      "risk": "HIGH",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 7.2,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "A03:2021 Injection",
+      "owasp_api": "API8:2023 Security Misconfiguration",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Disable external entities, validate against a strict schema, and encode user-supplied XML content.",
+      "remediation_component": "",
+      "remediation_category": "Input Validation",
+      "remediation_effort": "",
+      "validation_tools": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "description": "A SOAP operation parameter is vulnerable to XML injection; crafted input is interpreted as XML structure.",
+      "impact": "An attacker can tamper with message structure, inject nodes, or trigger XXE/parser abuse.",
+      "_x_severity": "HIGH",
+      "_x_category": "Injection",
+      "_x_nist": [
+        "SI-10",
+        "SI-15"
+      ],
+      "_x_cves": [],
+      "_x_cvss_score": 7.2,
+      "_x_remediation": "Validate and sanitize all SOAP parameter values before XML processing. Encode special XML characters (<, >, &, ', \") in user-supplied values. Use parameterized SOAP processing rather than string concatenation to construct SOAP messages. Disable external entity processing (XXE) in the XML parser. Validate incoming SOAP messages against a strict XSD schema.",
+      "_x_metasploit": [],
+      "_x_exploitdb": [],
+      "_x_references": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "category": "Injection"
+    },
+    {
+      "id": "SI-188",
+      "title": "Injection: SOAP Command Injection",
+      "aliases": [],
+      "source_tools": [
+        "siphon",
+        "arbiter_master"
+      ],
+      "risk": "CRITICAL",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 7.2,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "A03:2021 Injection",
+      "owasp_api": "API8:2023 Security Misconfiguration",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Never pass user input to a shell; use allow-lists and safe process APIs without shell interpolation.",
+      "remediation_component": "",
+      "remediation_category": "Input Validation",
+      "remediation_effort": "",
+      "validation_tools": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "description": "A SOAP operation parameter is vulnerable to OS command injection; crafted input is passed to a shell.",
+      "impact": "An attacker can execute arbitrary operating-system commands on the server (full compromise).",
+      "_x_severity": "HIGH",
+      "_x_category": "Injection",
+      "_x_nist": [
+        "SI-10",
+        "SI-15"
+      ],
+      "_x_cves": [],
+      "_x_cvss_score": 7.2,
+      "_x_remediation": "Validate and sanitize all SOAP parameter values before XML processing. Encode special XML characters (<, >, &, ', \") in user-supplied values. Use parameterized SOAP processing rather than string concatenation to construct SOAP messages. Disable external entity processing (XXE) in the XML parser. Validate incoming SOAP messages against a strict XSD schema.",
+      "_x_metasploit": [],
+      "_x_exploitdb": [],
+      "_x_references": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/07-Input_Validation_Testing/07-Testing_for_XML_Injection",
+        "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/"
+      ],
+      "category": "Injection"
+    },
+    {
+      "id": "SI-189",
+      "title": "Web Misconfiguration: Custom SOAP Header Validation Not Enforced",
+      "aliases": [],
+      "source_tools": [
+        "siphon"
+      ],
+      "risk": "MEDIUM",
+      "cwe": [
+        "CWE-650"
+      ],
+      "cve_examples": [],
+      "cvss_v3_base": 5.4,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "A05:2021 Security Misconfiguration",
+      "owasp_api": "API8:2023 Security Misconfiguration",
+      "nist_csf2": [
+        "PR.PS-01"
+      ],
+      "nist_800_53": [
+        "CM-6",
+        "CM-7"
+      ],
+      "nist_800_171": [],
+      "pci_dss_4": [
+        "6.2.4"
+      ],
+      "iso_27001": [
+        "A.12.6.1"
+      ],
+      "iso_27002": [
+        "12.6.1"
+      ],
+      "soc2": [
+        "CC6.6"
+      ],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Validate and authenticate all custom SOAP headers server-side; reject malformed or missing values.",
+      "remediation_component": "Server",
+      "remediation_category": "Configuration",
+      "remediation_effort": "Low",
+      "validation_tools": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/",
+        "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html"
+      ],
+      "description": "A custom SOAP header defined by the service is accepted without server-side validation or enforcement.",
+      "impact": "Callers may forge or omit header-based controls, bypassing intended access or routing logic.",
+      "_x_severity": "MEDIUM",
+      "_x_category": "Security Misconfiguration",
+      "_x_nist": [
+        "CM-6",
+        "CM-7",
+        "AC-3"
+      ],
+      "_x_cves": [],
+      "_x_cvss_score": 5.4,
+      "_x_remediation": "Disable HTTP method override support globally unless there is a specific and documented requirement for it, such as supporting legacy clients that cannot send PUT or DELETE. If method override must be retained, enforce that authorization controls are applied based on the effective overridden method, not the transport method. Restrict the set of methods that can be overridden to a minimal allowlist. Log all method override usage and alert on anomalous patterns. At the API gateway, block or audit requests that use method override headers on sensitive endpoints.",
+      "_x_metasploit": [],
+      "_x_exploitdb": [],
+      "_x_references": [
+        "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Penetration_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods",
+        "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/",
+        "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html"
+      ],
+      "category": "Web Misconfiguration"
+    },
+    {
+      "id": "SI-190",
+      "title": "Authentication: SOAP Operation Accessible Without Authentication",
+      "aliases": [],
+      "source_tools": [
+        "siphon",
+        "arbiter_master"
+      ],
+      "risk": "MEDIUM",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 9.8,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "A07:2021 Identification and Authentication Failures",
+      "owasp_api": "API2:2023 Broken Authentication",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Require authentication and authorization on every SOAP operation; deny anonymous invocation.",
+      "remediation_component": "",
+      "remediation_category": "Authentication",
+      "remediation_effort": "",
+      "validation_tools": [
+        "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
+      ],
+      "description": "A SOAP operation can be invoked without any authentication.",
+      "impact": "Unauthenticated callers can invoke operations that should require a valid identity, exposing data or actions.",
+      "_x_severity": "CRITICAL",
+      "_x_category": "Authentication",
+      "_x_nist": [
+        "IA-2",
+        "IA-3",
+        "AC-3"
+      ],
+      "_x_cves": [],
+      "_x_cvss_score": 9.8,
+      "_x_remediation": "Implement authentication enforcement as a mandatory middleware applied to all non-public API endpoints. Adopt a secure-by-default policy where all new endpoints require authentication unless explicitly marked as public. Conduct a full audit of all API endpoints to verify authentication is enforced. Remove any whitelisted paths from authentication bypass rules that are not genuinely intended to be public.",
+      "_x_metasploit": [],
+      "_x_exploitdb": [],
+      "_x_references": [
+        "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
+      ],
+      "category": "Authentication"
+    },
+    {
+      "id": "SI-191",
+      "title": "Insecure Protocol Detected: SSLv2 Enabled",
+      "aliases": [],
+      "source_tools": [
+        "siphon"
+      ],
+      "risk": "CRITICAL",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 0.0,
+      "cvss_vector": "N/A",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "",
+      "owasp_api": "",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Disable SSLv2 entirely; require TLS 1.2 or higher.",
+      "remediation_component": "",
+      "remediation_category": "",
+      "remediation_effort": "",
+      "validation_tools": [],
+      "description": "The server negotiates SSLv2, a cryptographically broken protocol (DROWN).",
+      "impact": "Traffic can be decrypted (DROWN, CVE-2016-0800); confidentiality and integrity are not assured.",
+      "category": "Insecure Protocol Detected"
+    },
+    {
+      "id": "SI-192",
+      "title": "Insecure Protocol Detected: SSLv3 Enabled",
+      "aliases": [],
+      "source_tools": [
+        "siphon"
+      ],
+      "risk": "HIGH",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 0.0,
+      "cvss_vector": "N/A",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "",
+      "owasp_api": "",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Disable SSLv3; require TLS 1.2 or higher.",
+      "remediation_component": "",
+      "remediation_category": "",
+      "remediation_effort": "",
+      "validation_tools": [],
+      "description": "The server negotiates SSLv3, a deprecated protocol vulnerable to POODLE.",
+      "impact": "An attacker can decrypt selected bytes of ciphertext via POODLE (CVE-2014-3566).",
+      "category": "Insecure Protocol Detected"
+    },
+    {
+      "id": "SI-193",
+      "title": "Insecure Protocol Detected: TLS 1.0 Enabled",
+      "aliases": [],
+      "source_tools": [
+        "siphon"
+      ],
+      "risk": "MEDIUM",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 0.0,
+      "cvss_vector": "N/A",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "",
+      "owasp_api": "",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Disable TLS 1.0; require TLS 1.2 or higher.",
+      "remediation_component": "",
+      "remediation_category": "",
+      "remediation_effort": "",
+      "validation_tools": [],
+      "description": "The server negotiates TLS 1.0, a deprecated protocol (BEAST; PCI-DSS prohibited).",
+      "impact": "Weak cipher/MAC construction and downgrade exposure; fails modern compliance baselines.",
+      "category": "Insecure Protocol Detected"
+    },
+    {
+      "id": "SI-194",
+      "title": "Insecure Protocol Detected: TLS 1.1 Enabled",
+      "aliases": [],
+      "source_tools": [
+        "siphon"
+      ],
+      "risk": "MEDIUM",
+      "cwe": [],
+      "cve_examples": [],
+      "cvss_v3_base": 0.0,
+      "cvss_vector": "N/A",
+      "nessus_plugin_ids": [],
+      "qualys_qids": [],
+      "owasp_web": "",
+      "owasp_api": "",
+      "nist_csf2": [],
+      "nist_800_53": [],
+      "nist_800_171": [],
+      "pci_dss_4": [],
+      "iso_27001": [],
+      "iso_27002": [],
+      "soc2": [],
+      "hitrust": [],
+      "gdpr": [],
+      "mitre_attack": [],
+      "searchsploit_terms": [],
+      "metasploit_modules": [],
+      "kev": false,
+      "remediation_brief": "Disable TLS 1.1; require TLS 1.2 or higher.",
+      "remediation_component": "",
+      "remediation_category": "",
+      "remediation_effort": "",
+      "validation_tools": [],
+      "description": "The server negotiates TLS 1.1, a deprecated protocol.",
+      "impact": "Lacks modern AEAD ciphers and SHA-2 PRF; fails current compliance baselines.",
+      "category": "Insecure Protocol Detected"
     }
   ]
 }
